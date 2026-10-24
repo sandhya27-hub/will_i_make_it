@@ -2,5 +2,7 @@
   "name": "Will I Make It? — Indian EV Range & Arrival Probability",
   "description": "Indian EV route energy prediction and confidence engine. Predicts arrival probability, elevation impact, and reliable charging stops.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
