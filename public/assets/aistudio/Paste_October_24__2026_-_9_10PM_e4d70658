@@ -1,0 +1,243 @@
+You are a senior full-stack engineer, EV energy-modeling specialist, and product designer. Build a complete, working, responsive web application called "Will I Make It?" in this environment. It is a routing and energy-prediction product that honestly tells an Indian electric vehicle driver whether they will reach their destination on the available battery, expressed as a PROBABILITY of arrival rather than a single range number.
+
+This is the FIRST implementation stage. Prioritize a reliable, polished, fully working foundation over breadth. The preview must run without errors, without paid services, and without API keys. Every visible control must work. Do not ship placeholder sections, dead buttons, or "coming soon" panels. Later prompts will add the real prediction model, confidence-based routing, charger reliability scoring, and telemetry calibration, so the architecture must allow those to be swapped in without rebuilding the app.
+
+==================================================
+1. PRODUCT GOALS
+==================================================
+
+The app helps Indian EV drivers (electric cars and electric two-wheelers) answer five questions:
+1. Can I reach my destination with my current battery?
+2. What is the probability I arrive without running out of charge?
+3. Which route best balances safety, time, and energy consumption?
+4. Which charging stations can I reasonably trust?
+5. What factors are raising or lowering my predicted range?
+
+Core principle: never present a route as safe merely because its mean energy requirement is below available battery energy. Safety is judged by the arrival probability against the user's chosen confidence target.
+
+==================================================
+2. TECHNOLOGY AND ARCHITECTURE
+==================================================
+
+- Use the default framework this environment supports (React + TypeScript with Vite if available). Verify any library is compatible with the environment before using it. Avoid unnecessary dependencies. Acceptable and encouraged: a lightweight chart library (e.g., Recharts) if compatible, otherwise hand-built SVG charts; an icon set such as lucide-react if compatible; Tailwind CSS if supported, otherwise plain CSS modules with CSS variables.
+- No backend, no API keys. All data comes from local typed sample datasets behind a service layer.
+- Use a centralized state model (React Context + useReducer, or Zustand if compatible). One store holds: vehicle profile, trip inputs, selected conditions, selected route, confidence target, selected charger, and simulator overrides. All screens read from this store so changing an input in one place updates everywhere.
+- Suggested folder structure:
+
+  /src
+    /components      (shared UI: Card, Badge, Gauge, Slider, Select, Toggle, SegmentedControl, Tooltip, DataSourceTag, Stat, EmptyState, etc.)
+    /features
+      /home          (range prediction dashboard)
+      /routes        (route planner)
+      /chargers      (charger discovery)
+      /explain       (why this estimate)
+      /simulator     (trip simulator)
+      /about         (data and model info)
+    /domain          (pure TypeScript logic, no React)
+      types.ts
+      energyModel.ts       (interface + v0 implementation)
+      confidence.ts        (arrival probability + route confidence logic)
+      chargerReliability.ts (interface + v0 scoring)
+      units.ts, format.ts
+    /data            (sample datasets, each with a provenance field)
+    /services        (async interfaces: RouteProvider, ChargerProvider, WeatherProvider, TelemetryProvider; each with a SampleData implementation that can later be replaced by a real API)
+    /state           (store, reducers, selectors)
+
+- DEFINE CLEAR INTERFACES so later stages can swap implementations:
+  - EnergyModel.predict(input: TripSegmentInput[]): { meanKwh, stdKwh, breakdown: ContributionBreakdown, provenance }
+  - ConfidenceEngine.arrivalProbability(energyDistribution, usableKwh, reserveKwh): number
+  - RouteProvider.getRoutes(origin, destination): Promise<Route[]>
+  - ChargerProvider.getChargers(bounds or route): Promise<Charger[]>
+  - ChargerReliability.score(charger): { score, factors, provenance }
+  - TelemetryProvider.getCalibration(): CalibrationStatus
+  Keep all domain logic in pure functions in /domain so it is unit-testable and replaceable.
+- Every data object carries a `provenance` field: "simulated" | "external" | "measured" | "user-entered". Every number shown in the UI that derives from simulated data must display a visible data-source tag.
+
+==================================================
+3. DESIGN SYSTEM
+==================================================
+
+Feel: a premium, restrained EV-intelligence product, not a generic admin template.
+
+- Background: light warm neutral (approx #F6F7F4). Surfaces: white cards with 1px subtle borders (#E3E6E0) and very soft shadows.
+- Primary accent: deep forest green (approx #0F5D44) with an emerald secondary (approx #12A175) for positive states. Text: dark charcoal (#1D2421), secondary text (#5A645F).
+- Semantic colors for verdicts and status, used sparingly and consistently: green = safe, amber = caution, red-clay (#B3402D) = charging required / unavailable, slate gray = unknown / simulated.
+- Typography: one clean sans-serif family (e.g., Inter or system UI stack), a clear scale, tabular numerals for metrics. No oversized decorative headings.
+- Use consistent 8px spacing, 12–16px card radius, consistent icon stroke width.
+- Subtle transitions only (150–250 ms). No glassmorphism, no heavy gradients, no neon, no excessive animation.
+- Responsive: desktop uses a left sidebar navigation plus main content; mobile uses a bottom tab bar and stacked cards. Test layouts at 360px, 768px, and 1280px widths. Charts and the route map must resize correctly.
+- Accessibility: sufficient contrast, visible focus states, labels on all inputs, color is never the only indicator (pair with icon/text), aria labels on charts.
+- Header shows the product name, a small persistent "Sample data mode" indicator, and the active vehicle chip.
+
+==================================================
+4. NAVIGATION
+==================================================
+
+Six sections, switchable via sidebar (desktop) and bottom tabs (mobile), with client-side routing (hash or router) so refresh preserves the section:
+1. Home (Range Prediction)
+2. Routes
+3. Chargers
+4. Why This Estimate
+5. Simulator
+6. Data & Model
+
+State persists across sections within the session (in-memory store is sufficient; do not rely on localStorage if it is unavailable in the environment, but use it with a safe fallback if it works).
+
+==================================================
+5. SECTION REQUIREMENTS
+==================================================
+
+----- 5.1 HOME / RANGE PREDICTION -----
+
+Layout: left/top "Trip & Vehicle Setup" panel, right/bottom results.
+
+Inputs (all validated, with units and helper text):
+- Vehicle type: segmented control, Electric Car | Electric Two-Wheeler. Switching loads a preset list.
+- Vehicle preset dropdown with realistic Indian models and typical specs, clearly labeled "typical/approximate, user adjustable", for example:
+  - Cars: Tata Nexon EV (~30–40 kWh class), Tata Punch EV, MG Windsor EV, Mahindra XUV400. 
+  - Two-wheelers: Ather 450X class, Ola S1 class, TVS iQube class, Bajaj Chetak class.
+  Use approximate battery capacities and baseline consumption, mark them "approximate – edit to match your vehicle", and include a "Custom" option. Do not claim these are official specs.
+- Battery capacity (kWh), editable.
+- Usable fraction (default ~90–95%), editable, with explanation of why usable < nominal.
+- Current state of charge (slider 0–100% plus numeric input).
+- Baseline consumption (Wh/km), editable.
+- Battery health / state of health (slider, default ~95%).
+- Origin and destination (select from a dataset of realistic Indian city/route pairs, with a search/typeahead; see Routes section). Home shows destination and distance.
+- A/C intensity: Off | Eco | Medium | Max cooling.
+- Passengers / payload: number of occupants plus luggage kg, producing total payload kg. Two-wheeler: rider plus pillion.
+- Weather: ambient temperature slider (°C) plus conditions (Clear, Hot & humid, Monsoon rain, Cool/winter).
+- Driving mode: Eco | Normal | Sport.
+- Road condition: Smooth highway | Mixed city | Rough / potholed.
+- Traffic level: Free-flowing | Moderate | Heavy stop-and-go.
+
+Outputs (update live as inputs change):
+- Large verdict badge: SAFE TO GO | GO WITH CAUTION | CHARGING REQUIRED, determined by comparing arrival probability to the selected confidence target (see confidence logic), with a one-sentence plain-language reason.
+- Arrival probability as a prominent gauge (e.g., "87% chance of arriving with reserve intact") with a note that this is an illustrative estimate (see data integrity).
+- Current battery %, usable energy (kWh), estimated remaining range (shown as a RANGE BAND, e.g., "118–146 km, most likely ~132 km", not a single number).
+- Destination, distance, predicted energy required (mean and P90 in kWh).
+- Predicted arrival battery % as a band (P10–P90) with a small distribution chart (histogram or density curve) showing the probability mass above/below the reserve threshold.
+- Recommended minimum arrival reserve (% and kWh), computed from uncertainty, with a short explanation.
+- A "Top factors right now" mini-list of the 3 biggest contributors to consumption with links to the Why This Estimate section.
+- If CHARGING REQUIRED, show a prominent call to action that navigates to Routes with a charging-stop plan, and display the nearest suggested stop from sample data.
+
+----- 5.2 ROUTE PLANNING -----
+
+- Origin and destination inputs using typeahead over a sample dataset of realistic Indian city pairs and places. Provide at least 8 route pairs with believable distances and terrain, for example Bengaluru → Mysuru, Bengaluru → Chennai, Pune → Mumbai (Ghat section with elevation), Mumbai → Nashik, Delhi → Jaipur, Delhi → Chandigarh, Hyderabad → Vijayawada, Chennai → Pondicherry, Bengaluru → Coorg/Madikeri (hill climb), plus a few intra-city commutes for two-wheelers (e.g., Koramangala → Whitefield in Bengaluru). Provide 2–3 alternative routes per pair with different characteristics (shorter but congested/hilly; longer but flat/free-flowing; toll expressway vs. state highway).
+- Segment each route into 8–20 segments, each with: distance, elevation start/end (gain/descent), speed profile, traffic level, road roughness, and optional notes. Keep segment data internally consistent (route totals = sum of segments).
+- Confidence target selector: segmented control 80% | 90% | 95% (default 90%).
+- Route comparison cards for each alternative showing: distance (km), estimated driving time, estimated energy (mean kWh and P90 kWh), expected arrival battery (band), probability of reaching destination, total elevation gain/descent, traffic summary, and recommended charging stops (if any are needed to meet the confidence target).
+- Route ranking logic: a route "meets target" only if arrival probability >= selected confidence target (including any charging stops). The recommended route is the fastest route that meets the target; if none meet the target without charging, recommend the best route with the minimum-time charging stop plan. Highlight the recommended route clearly with a "Recommended for 90% confidence" label that updates with the target. Show why other routes were not chosen (e.g., "Probability 78% < 90% target").
+- Changing the confidence target must visibly re-rank/re-highlight routes and update charging stop recommendations.
+- Schematic route visualization (no live map): an SVG schematic showing the route as a line with segments colored by consumption intensity or traffic, origin/destination markers, charging stop markers, and an elevation profile chart below with the battery state-of-charge band (P10–P90) projected along the route. Label the visualization clearly: "Schematic route view — not live navigation." If you implement a real map tile layer, it must not require an API key; otherwise, stay schematic.
+- Selecting a route sets it as the active route in global state, which Home, Why This Estimate, and Simulator then use.
+
+----- 5.3 CHARGING STATION DISCOVERY -----
+
+- Sample dataset of at least 20–25 charging stations across the sample routes/cities with realistic operator naming styles (use generic or clearly fictional names such as "Sample Highway Hub – Ramanagara" to avoid implying real-time data about real businesses; if using real operator names, label as illustrative and do not state live status).
+- Fields per station: name, location (city/route position in km along route and offset from route), connector types (CCS2, Type 2 AC, Bharat AC001/DC001, CHAdeMO, and for two-wheelers: Type 2 AC slow charging or swappable battery/GB-T style where relevant), charging power (kW), number of connectors (when known; otherwise "unknown"), operating status, last reported status and timestamp (IST), opening hours (when available), accessibility notes (e.g., inside mall parking with entry fee, requires app login, 24x7), estimated cost per kWh (₹, labeled estimate), and provenance.
+- Status values: "Operational (reported)", "Occupied (reported)", "Faulty (reported)", "Unknown". In sample mode NEVER show plain "Operational" without a "Simulated" tag. Every status display includes a data-source tag and "last reported" time. If last report is older than a threshold (e.g., > 6 hours), show "Stale" and degrade the displayed trust.
+- Reliability score (0–100) per station, computed by a v0 transparent formula in /domain/chargerReliability.ts using: historical uptime proxy, recency of last report, number of connectors, power class, report consistency, and accessibility factors. Show the contributing factors in an expandable "How this score is computed" panel. Label clearly: "Illustrative score from sample data; not calibrated."
+- Filters and sorting: connector type, minimum power, status, reliability threshold, distance from route/driver, sort by (distance, reliability, power, estimated price). Provide a toggle "Show only stations I can reach with my current battery" that uses the energy model.
+- For each station show "Reachable?" with arrival battery at the station and probability of reaching it (using the same confidence engine).
+- Provide list view and a schematic map/route-strip view showing stations along the active route, with markers colored by reliability tier and shaped distinctly by status for accessibility.
+- Station detail drawer/modal: all fields, reliability breakdown, estimated charge time from arrival SoC to target SoC (with a charge-curve approximation noted as an approximation), estimated charging cost in ₹, and an "Add as charging stop" action which updates the active route plan and recomputes the trip outcome.
+- Include a visible banner: "Live charger status is not connected. Showing a labeled sample dataset." Structure the ChargerProvider so a real API (e.g., an open charging-station dataset or operator feed) can be dropped in later.
+
+----- 5.4 WHY THIS ESTIMATE -----
+
+- A waterfall/diverging bar chart that starts from baseline consumption (Wh/km or kWh for the trip) and shows the estimated contribution of each factor: elevation gain, elevation descent (regeneration, negative contribution), traffic and stop-start driving, ambient temperature (battery efficiency and cabin conditioning), air conditioning, payload, road roughness, and driving style/mode. Show increases in a warm color and reductions in green, with signed values in kWh and Wh/km and % of baseline.
+- Segment-level view: select a route segment (from the active route) and see that segment's own breakdown.
+- Each factor has an info tooltip: what it means, the formula or assumption used (e.g., rolling resistance multiplier, grade energy = m·g·Δh, regen efficiency assumption, HVAC power draw per setting), and a provenance tag.
+- Clearly distinguish: "Directly entered by you" (battery %, capacity, payload), "Estimated by model" (all factor contributions), "Sample/simulated data" (traffic, weather, elevation profiles unless user-entered). Use consistent tags.
+- Show uncertainty: each factor contribution displays a range or a confidence note, and the total shows mean ± standard deviation, feeding the arrival probability.
+- A short plain-language summary at the top, e.g., "Hills add about X kWh, AC adds Y kWh, traffic adds Z kWh; descent recovers W kWh." Generate it dynamically from the numbers.
+
+----- 5.5 TRIP SIMULATOR -----
+
+- Scenario controls (these act as OVERRIDES layered on the active trip, with a clear "Reset to baseline" button): AC level, payload, road roughness, traffic, elevation profile (flat / baseline / steep hills), ambient temperature, driving mode, and starting SoC.
+- Preset scenario buttons that set multiple overrides at once: "AC off vs Max cooling", "Light vs heavy load", "Smooth highway vs rough road", "Free-flowing vs congested", "Flat vs hilly". For paired scenarios, show a side-by-side comparison panel (A vs B).
+- Live outputs that update immediately on any change: mean energy (kWh), arrival SoC band, arrival probability, verdict, and the DELTA vs baseline (e.g., "−6.1 percentage points probability", "+2.3 kWh").
+- A sensitivity chart (tornado chart) ranking which input changes would move arrival probability the most for this trip.
+- A small "What would it take?" helper: show the minimal change (e.g., reduce AC by one level, lower speed mode, add a 10-minute top-up) that would reach the selected confidence target, computed with simple search over the controllable variables.
+- Compare multiple saved scenarios (let the user save up to 4 scenario snapshots in-session and compare in a table).
+
+----- 5.6 DATA AND MODEL INFORMATION -----
+
+A compact, honest transparency page:
+- Plain-language description of the v0 energy model: physics-based approach (rolling resistance, aerodynamic drag, grade, drivetrain efficiency, regenerative braking efficiency, HVAC load, temperature-dependent battery efficiency, auxiliary load), with the equations shown in a readable form.
+- The assumptions table (default values for drag coefficient classes, rolling resistance coefficients by road type, regen efficiency, HVAC power by setting, temperature efficiency curve), each marked "assumed" and user-visible.
+- Data sources table: each dataset (routes, elevation, traffic, weather, chargers, vehicle specs) listed with provenance (simulated / external / measured), freshness, and whether it can be replaced by a real API. Be explicit that in this version everything except user inputs is simulated or approximate.
+- Model calibration status panel: "Not calibrated. No real-vehicle trip telemetry has been used. Arrival probability is an illustrative estimate derived from a parametric uncertainty model with the assumptions shown." Include a visible checklist of the roadmap to calibration (collect telemetry, fit per-vehicle parameters, validate on held-out trips, reliability diagram), shown as roadmap items, not completed items.
+- Limitations list (e.g., ignores real-time traffic incidents, simplified battery thermal model, simplified charge curve, charger status not live, no wind model, etc.).
+- Never claim validation on real vehicles.
+
+==================================================
+6. ENERGY MODEL AND CONFIDENCE LOGIC (v0, transparent and swappable)
+==================================================
+
+Implement in /domain as pure functions with documented assumptions:
+
+Energy model v0 (per segment, then summed):
+- Tractive power from: rolling resistance (Crr by road type), aerodynamic drag (CdA by vehicle class, air density, speed), grade force (mass × g × slope), and acceleration/stop-start penalty scaled by traffic level and driving mode.
+- Total mass = curb mass + payload.
+- Drivetrain efficiency (e.g., ~85–90%) when drawing power; regen efficiency (e.g., ~50–65%, lower for two-wheelers and with limited regen at low speeds) when descending/braking.
+- HVAC load by setting (kW) scaled by ambient temperature and cabin vs. two-wheeler (two-wheelers have no AC; hide or disable the AC control and explain why).
+- Temperature effect on battery efficiency/usable energy (a simple piecewise curve; cold and extreme heat both reduce effective efficiency).
+- State of health scales usable capacity.
+- Auxiliary load (lights, electronics) as a small constant draw.
+- Calibrate defaults so baseline consumption roughly matches the entered Wh/km at "reference conditions" (e.g., 25 °C, flat, smooth road, normal driving, AC off). Include a calibration scalar so a later telemetry stage can fit it.
+
+Uncertainty:
+- Model the total trip energy as a distribution (e.g., normal or lognormal), where the standard deviation is built from component uncertainties: elevation data, traffic variability, driver behavior, weather, and model error that scales with route length. Document the component sigma values in the assumptions table.
+- Arrival probability = P(energy used ≤ usable energy − required reserve), computed from the distribution CDF (and using a Monte Carlo of ~2,000 draws as an option if it is fast and deterministic with a seeded RNG, so results are stable between renders).
+- Verdict logic: SAFE TO GO if probability ≥ target; GO WITH CAUTION if probability is within ~10 points below the target; CHARGING REQUIRED otherwise. The thresholds must be visible and tied to the selected confidence target.
+- Recommended arrival reserve: derived from the distribution (e.g., the energy buffer that raises the probability to the target), shown in % and kWh.
+- Charging stops: when planning, compute whether a stop is needed, and where, so the confidence target is met on each leg. Account for the probability the chosen charger is unusable (using the reliability score and a fallback charger downstream). Show "plan B" distance: if this charger is unavailable, can I still reach the next one? Include at least a simple version of this fallback logic for stops, displayed on route cards.
+
+All outputs must be internally consistent: Home, Routes, Chargers, Explain, and Simulator must derive from the same engine and the same state, so changing one input changes all.
+
+==================================================
+7. DATA INTEGRITY RULES (NON-NEGOTIABLE)
+==================================================
+
+- Never fabricate live data. Every dataset has a provenance tag. A persistent "Sample data mode" indicator appears in the header with a popover explaining what is simulated.
+- No statement such as "Operational" for chargers without a "Simulated/Sample" tag in sample mode. Default unknown fields to "Unknown".
+- The arrival probability is labeled "Illustrative estimate (uncalibrated)" with a tooltip listing the assumptions behind it.
+- Do not present the schematic map as live navigation.
+- Do not invent statistics about user savings, accuracy, number of users, or validation. No fake testimonials or marketing claims.
+- Keep simulated values internally consistent (route totals match segment sums; times match distances and speeds; costs match kWh × tariff).
+- Currency in ₹ with Indian number formatting; distances in km; energy in kWh; SoC in %; times in IST (show "IST").
+
+==================================================
+8. VALIDATION AND ERROR HANDLING
+==================================================
+
+- Validate all numeric inputs with min/max bounds and clear inline messages (e.g., battery capacity 1–150 kWh, SoC 0–100, payload 0–600 kg for cars and 0–250 kg for two-wheelers, temperature −10 to 50 °C, baseline consumption sensible by vehicle type).
+- Prevent impossible states (origin = destination, SoC = 0 with a trip, distance beyond dataset). Show friendly empty and error states.
+- Debounce slider-driven recomputation if needed and keep the UI responsive.
+- Handle unsupported selections gracefully (e.g., no routes for a pair returns a clear message and suggestions).
+- No console errors in the preview.
+
+==================================================
+9. DEMO EXPERIENCE
+==================================================
+
+- Load with a compelling default scenario so the first screen is immediately convincing: e.g., a Tata Nexon EV–class car at 62% SoC, Bengaluru → Mysuru, hot afternoon, medium AC, 3 occupants, with the verdict "GO WITH CAUTION" so the user sees nuance on first load. Include a "Quick scenarios" menu to load 4 different demo setups (a safe city commute on an e-scooter, a risky ghat drive Pune → Mumbai, a long Delhi → Jaipur highway run requiring a charge stop, a hot-weather AC-heavy case) to showcase different verdicts.
+- Provide a short dismissible first-run guide (3 steps max) explaining the arrival-probability concept and the sample-data mode.
+- Provide a "Reset all" action.
+
+==================================================
+10. QUALITY BAR AND DELIVERABLE CHECKLIST
+==================================================
+
+Before finishing, make sure:
+1. The app compiles and the preview runs with no errors or warnings that block rendering.
+2. All six sections are implemented, navigable, and share one global state.
+3. Every control changes something visible; there are no dead buttons or unfinished sections.
+4. Verdicts, probabilities, routes, chargers, explanations, and the simulator all derive from the same domain engine.
+5. The layout is responsive at 360px, 768px, and 1280px, including charts and the route schematic.
+6. All simulated or approximate data is labeled with provenance tags, and the calibration status is stated honestly.
+7. Code is organized per the folder structure, with typed interfaces and pure domain functions ready to be replaced by a trained model, a real routing provider, a live charger API, and telemetry-based calibration.
+8. Add concise code comments marking the exact extension points ("// EXTENSION POINT: replace with calibrated model", etc.) and a brief README section (in the app's About page or a README file) listing the next implementation stages: (a) calibrated energy model from telemetry, (b) confidence-based multi-stop route optimization, (c) charger reliability scoring from crowdsourced reports, (d) real map and routing provider integration, (e) live weather and traffic feeds.
+
+If any feature risks making this first version unreliable, implement a simpler but fully working version, keep the interface in place, and do not leave anything half-built. Generate all files and make sure the app runs in the preview.
