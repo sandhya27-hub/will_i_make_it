@@ -1,23 +1,134 @@
-import { Route } from '../domain/types';
+import { Route, RouteCoordinates } from '../domain/types';
 
 export interface RouteCityPair {
   id: string;
   origin: string;
   destination: string;
   typicalDistanceKm: number;
+  coordinates: RouteCoordinates;
 }
 
 export const ROUTE_CITY_PAIRS: RouteCityPair[] = [
-  { id: 'blr-mys', origin: 'Bengaluru', destination: 'Mysuru', typicalDistanceKm: 142 },
-  { id: 'blr-maa', origin: 'Bengaluru', destination: 'Chennai', typicalDistanceKm: 335 },
-  { id: 'pnq-bom', origin: 'Pune', destination: 'Mumbai', typicalDistanceKm: 148 },
-  { id: 'bom-nsk', origin: 'Mumbai', destination: 'Nashik', typicalDistanceKm: 165 },
-  { id: 'del-jai', origin: 'Delhi', destination: 'Jaipur', typicalDistanceKm: 268 },
-  { id: 'del-ixc', origin: 'Delhi', destination: 'Chandigarh', typicalDistanceKm: 245 },
-  { id: 'hyd-vga', origin: 'Hyderabad', destination: 'Vijayawada', typicalDistanceKm: 275 },
-  { id: 'maa-pny', origin: 'Chennai', destination: 'Pondicherry', typicalDistanceKm: 152 },
-  { id: 'blr-coorg', origin: 'Bengaluru', destination: 'Coorg (Madikeri)', typicalDistanceKm: 255 },
-  { id: 'blr-commute', origin: 'Koramangala (BLR)', destination: 'Whitefield (BLR)', typicalDistanceKm: 26 },
+  {
+    id: 'blr-mys',
+    origin: 'Bengaluru',
+    destination: 'Mysuru',
+    typicalDistanceKm: 142,
+    coordinates: {
+      origin: { lat: 12.9716, lng: 77.5946, name: 'Bengaluru' },
+      destination: { lat: 12.2958, lng: 76.6394, name: 'Mysuru' },
+      midpoint: { lat: 12.5238, lng: 76.8988, name: 'Mandya Corridor' },
+      approxBearingDeg: 234,
+    },
+  },
+  {
+    id: 'blr-maa',
+    origin: 'Bengaluru',
+    destination: 'Chennai',
+    typicalDistanceKm: 335,
+    coordinates: {
+      origin: { lat: 12.9716, lng: 77.5946, name: 'Bengaluru' },
+      destination: { lat: 13.0827, lng: 80.2707, name: 'Chennai' },
+      midpoint: { lat: 12.9165, lng: 79.1325, name: 'Vellore' },
+      approxBearingDeg: 87,
+    },
+  },
+  {
+    id: 'pnq-bom',
+    origin: 'Pune',
+    destination: 'Mumbai',
+    typicalDistanceKm: 148,
+    coordinates: {
+      origin: { lat: 18.5204, lng: 73.8567, name: 'Pune' },
+      destination: { lat: 19.0760, lng: 72.8777, name: 'Mumbai' },
+      midpoint: { lat: 18.7557, lng: 73.4091, name: 'Lonavala Ghat' },
+      approxBearingDeg: 312,
+    },
+  },
+  {
+    id: 'bom-nsk',
+    origin: 'Mumbai',
+    destination: 'Nashik',
+    typicalDistanceKm: 165,
+    coordinates: {
+      origin: { lat: 19.0760, lng: 72.8777, name: 'Mumbai' },
+      destination: { lat: 19.9975, lng: 73.7898, name: 'Nashik' },
+      midpoint: { lat: 19.6500, lng: 73.5300, name: 'Kasara Ghat' },
+      approxBearingDeg: 42,
+    },
+  },
+  {
+    id: 'del-jai',
+    origin: 'Delhi',
+    destination: 'Jaipur',
+    typicalDistanceKm: 268,
+    coordinates: {
+      origin: { lat: 28.6139, lng: 77.2090, name: 'Delhi' },
+      destination: { lat: 26.9124, lng: 75.7873, name: 'Jaipur' },
+      midpoint: { lat: 27.8920, lng: 76.2810, name: 'Behror' },
+      approxBearingDeg: 220,
+    },
+  },
+  {
+    id: 'del-ixc',
+    origin: 'Delhi',
+    destination: 'Chandigarh',
+    typicalDistanceKm: 245,
+    coordinates: {
+      origin: { lat: 28.6139, lng: 77.2090, name: 'Delhi' },
+      destination: { lat: 30.7333, lng: 76.7794, name: 'Chandigarh' },
+      midpoint: { lat: 29.6857, lng: 76.9905, name: 'Karnal' },
+      approxBearingDeg: 348,
+    },
+  },
+  {
+    id: 'hyd-vga',
+    origin: 'Hyderabad',
+    destination: 'Vijayawada',
+    typicalDistanceKm: 275,
+    coordinates: {
+      origin: { lat: 17.3850, lng: 78.4867, name: 'Hyderabad' },
+      destination: { lat: 16.5062, lng: 80.6480, name: 'Vijayawada' },
+      midpoint: { lat: 17.1439, lng: 79.6239, name: 'Suryapet' },
+      approxBearingDeg: 113,
+    },
+  },
+  {
+    id: 'maa-pny',
+    origin: 'Chennai',
+    destination: 'Pondicherry',
+    typicalDistanceKm: 152,
+    coordinates: {
+      origin: { lat: 13.0827, lng: 80.2707, name: 'Chennai' },
+      destination: { lat: 11.9416, lng: 79.8083, name: 'Pondicherry' },
+      midpoint: { lat: 12.1970, lng: 79.9430, name: 'Marakkanam' },
+      approxBearingDeg: 199,
+    },
+  },
+  {
+    id: 'blr-coorg',
+    origin: 'Bengaluru',
+    destination: 'Coorg (Madikeri)',
+    typicalDistanceKm: 255,
+    coordinates: {
+      origin: { lat: 12.9716, lng: 77.5946, name: 'Bengaluru' },
+      destination: { lat: 12.4244, lng: 75.7382, name: 'Madikeri (Coorg)' },
+      midpoint: { lat: 12.3082, lng: 76.2917, name: 'Hunsur' },
+      approxBearingDeg: 254,
+    },
+  },
+  {
+    id: 'blr-commute',
+    origin: 'Koramangala (BLR)',
+    destination: 'Whitefield (BLR)',
+    typicalDistanceKm: 26,
+    coordinates: {
+      origin: { lat: 12.9352, lng: 77.6245, name: 'Koramangala' },
+      destination: { lat: 12.9698, lng: 77.7500, name: 'Whitefield' },
+      midpoint: { lat: 12.9380, lng: 77.6900, name: 'Bellandur / ORR' },
+      approxBearingDeg: 75,
+    },
+  },
 ];
 
 export const SAMPLE_ROUTES: Route[] = [

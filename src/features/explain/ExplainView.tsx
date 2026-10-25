@@ -33,6 +33,11 @@ export const ExplainView: React.FC = () => {
   const hillText = breakdown.elevationGainKwh > 0.1
     ? `Hills add about ${breakdown.elevationGainKwh.toFixed(1)} kWh, `
     : 'Terrain is mostly flat, ';
+  const windText = breakdown.windAeroKwh > 0.1
+    ? `headwind adds ${breakdown.windAeroKwh.toFixed(1)} kWh aero resistance, `
+    : breakdown.windAeroKwh < -0.1
+    ? `tailwind saves ${Math.abs(breakdown.windAeroKwh).toFixed(1)} kWh aero power, `
+    : '';
   const acText = breakdown.acLoadKwh > 0.1
     ? `cabin A/C consumes ${breakdown.acLoadKwh.toFixed(1)} kWh, `
     : 'A/C is off, ';
@@ -43,7 +48,7 @@ export const ExplainView: React.FC = () => {
     ? `and downhill descent recovers ${Math.abs(breakdown.elevationDescentKwh).toFixed(1)} kWh via regenerative braking.`
     : 'with negligible downhill regen.';
 
-  const plainLanguageSummary = `${hillText}${acText}${trafficText}${regenText}`;
+  const plainLanguageSummary = `${hillText}${windText}${acText}${trafficText}${regenText}`;
 
   return (
     <div className="space-y-6">
@@ -192,6 +197,17 @@ export const ExplainView: React.FC = () => {
             provenance="estimated"
             userControllable={true}
             notes="Electrochemical impedance shift and active liquid coolant pump draw under Indian summer heat."
+          />
+
+          <FactorCard
+            title="Aerodynamic Wind (Headwind / Tailwind)"
+            energyKwh={activeBreakdown.windAeroKwh}
+            percentageOfBaseline={(activeBreakdown.windAeroKwh / (activeBreakdown.baselineKwh || 1)) * 100}
+            formula="ΔP = ½ · ρ · CdA_yaw · [ (v_veh + v_head)² - v_veh² ] · v_veh"
+            assumption="CdA yaw expansion factor (1 + 0.35·sin²ψ); relative airspeed vector"
+            provenance="external"
+            userControllable={true}
+            notes="Real-time Open-Meteo wind vectors decomposed along route bearing. Headwinds increase airspeed; tailwinds reduce resistance."
           />
         </div>
       </div>

@@ -9,6 +9,8 @@ import { Tooltip } from '../../components/Tooltip';
 import { DataSourceTag } from '../../components/DataSourceTag';
 import { MapPin, Navigation, Compass, Layers, CheckCircle } from 'lucide-react';
 
+import { VoiceRouteSearch } from './VoiceRouteSearch';
+
 export const RoutesView: React.FC = () => {
   const {
     state,
@@ -21,10 +23,6 @@ export const RoutesView: React.FC = () => {
   } = useStore();
 
   const [searchTerm, setSearchTerm] = useState('');
-
-  const filteredPairs = allCityPairs.filter(p =>
-    `${p.origin} ${p.destination}`.toLowerCase().includes(searchTerm.toLowerCase())
-  );
 
   return (
     <div className="space-y-6">
@@ -58,36 +56,8 @@ export const RoutesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Corridor Selector & Typeahead */}
-      <div className="bg-stone-50 p-4 rounded-2xl border border-[#E3E6E0] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
-          <label htmlFor="route-search" className="sr-only">Search Indian city pairs</label>
-          <input
-            id="route-search"
-            type="text"
-            placeholder="Type city or corridor (e.g. Bengaluru, Mumbai, Delhi, Ghats)..."
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-            className="w-full text-xs font-medium bg-white border border-[#E3E6E0] rounded-xl px-3 py-2 text-[#1D2421] focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
-          />
-        </div>
-
-        <div className="flex-1">
-          <label htmlFor="corridor-select" className="sr-only">Select Indian Highway Corridor</label>
-          <select
-            id="corridor-select"
-            value={state.selectedCityPairId}
-            onChange={e => dispatch({ type: 'SET_CITY_PAIR', payload: e.target.value })}
-            className="w-full text-xs font-semibold bg-white border border-[#E3E6E0] rounded-xl px-3 py-2 text-[#1D2421] focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
-          >
-            {filteredPairs.map(cp => (
-              <option key={cp.id} value={cp.id}>
-                📍 {cp.origin} &rarr; {cp.destination} ({cp.typicalDistanceKm} km)
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      {/* Voice-Enabled Corridor & Destination Planner */}
+      <VoiceRouteSearch onSearchChange={term => setSearchTerm(term)} />
 
       {/* Active Route Visualizations: Schematic & Elevation Profile */}
       <div className="space-y-4 bg-white p-5 rounded-2xl border border-[#E3E6E0]">

@@ -168,3 +168,118 @@ test('estimateChargeSession: computes charge time and cost with curve taper', ()
   assert.ok(session.chargeTimeMinutes > 25 && session.chargeTimeMinutes < 60, 'Charge time should be realistic for 20->80%');
   assert.ok(session.costInr > 400 && session.costInr < 700, 'Cost should be realistic (approx ₹500)');
 });
+
+test('environmentalModel: headwind increases consumption, tailwind decreases it, and crosswind adds yaw drag', () => {
+  const baseInput = {
+    vehicleType: 'car' as const,
+    batteryCapacityKwh: 40.5,
+    usableFraction: 0.93,
+    baselineWhPerKm: 135,
+    curbWeightKg: 1400,
+    cdA: 0.74,
+    crrBaseline: 0.012,
+    maxChargeKw: 50,
+    defaultRegenEfficiency: 0.60,
+    stateOfHealthPct: 96,
+    currentSocPct: 80,
+    acIntensity: 'off' as const,
+    occupants: 1,
+    luggageKg: 0,
+    ambientTempC: 25,
+    weatherCondition: 'clear' as const,
+    drivingMode: 'normal' as const,
+    roadCondition: 'smooth' as const,
+    trafficLevel: 'free' as const,
+    segments: mockSegments,
+  };
+
+  const calm = predictEnergy({ ...baseInput, effectiveHeadwindKph: 0 });
+  const headwind = predictEnergy({ ...baseInput, effectiveHeadwindKph: 25 });
+  const tailwind = predictEnergy({ ...baseInput, effectiveHeadwindKph: -20 });
+  const crosswind = predictEnergy({ ...baseInput, effectiveHeadwindKph: 0, crosswindKph: 30 });
+
+  assert.equal(calm.breakdown.windAeroKwh, 0, 'Calm wind should have 0 kWh wind delta');
+  assert.ok(headwind.meanKwh > calm.meanKwh, 'Headwind must increase net energy consumption');
+  assert.ok(headwind.breakdown.windAeroKwh > 1.0, 'Headwind should add substantial aero kWh');
+  assert.ok(tailwind.meanKwh < calm.meanKwh, 'Tailwind must decrease net energy consumption');
+  assert.ok(tailwind.breakdown.windAeroKwh < -0.5, 'Tailwind should provide negative delta (assist)');
+  assert.ok(crosswind.meanKwh > calm.meanKwh, 'Crosswind should increase drag via vehicle yaw');
+  assert.ok(crosswind.breakdown.windAeroKwh > 0, 'Crosswind drag should be positive');
+});
+
+test('environmentalModel: vector decomposition calculates headwind correctly from bearing and wind direction', () => {
+  const baseInput = {
+    vehicleType: 'car' as const,
+    batteryCapacityKwh: 40.5,
+    usableFraction: 0.93,
+    baselineWhPerKm: 135,
+    curbWeightKg: 1400,
+    cdA: 0.74,
+    crrBaseline: 0.012,
+    maxChargeKw: 50,
+    defaultRegenEfficiency: 0.60,
+    stateOfHealthPct: 96,
+    currentSocPct: 80,
+    acIntensity: 'off' as const,
+    occupants: 1,
+    luggageKg: 0,
+    ambientTempC: 25,
+    weatherCondition: 'clear' as const,
+    drivingMode: 'normal' as const,
+    roadCondition: 'smooth' as const,
+    trafficLevel: 'free' as const,
+    segments: mockSegments,
+  };
+
+  // Route heading East (90 deg), wind coming from East (90 deg) -> direct headwind
+  const directHeadwind = predictEnergy({
+    ...baseInput,
+    windSpeedKph: 20,
+    windDirectionDeg: 90,
+    routeBearingDeg: 90,
+  });
+
+  // Route heading East (90 deg), wind coming from West (270 deg) -> direct tailwind
+  const directTailwind = predictEnergy({
+    ...baseInput,
+    windSpeedKph: 20,
+    windDirectionDeg: 270,
+    routeBearingDeg: 90,
+  });
+
+  assert.ok(directHeadwind.meanKwh > directTailwind.meanKwh, 'Opposing wind direction must consume more energy than assisting wind');
+  assert.ok(directHeadwind.breakdown.windAeroKwh > 0);
+  assert.ok(directTailwind.breakdown.windAeroKwh < 0);
+});
+
+test('environmentalModel: extreme summer heat and winter cold increase battery thermal/density drain', () => {
+  const baseInput = {
+    vehicleType: 'car' as const,
+    batteryCapacityKwh: 40.5,
+    usableFraction: 0.93,
+    baselineWhPerKm: 135,
+    curbWeightKg: 1400,
+    cdA: 0.74,
+    crrBaseline: 0.012,
+    maxChargeKw: 50,
+    defaultRegenEfficiency: 0.60,
+    stateOfHealthPct: 96,
+    currentSocPct: 80,
+    acIntensity: 'off' as const,
+    occupants: 1,
+    luggageKg: 0,
+    weatherCondition: 'clear' as const,
+    drivingMode: 'normal' as const,
+    roadCondition: 'smooth' as const,
+    trafficLevel: 'free' as const,
+    segments: mockSegments,
+  };
+
+  const mild = predictEnergy({ ...baseInput, ambientTempC: 25 });
+  const extremeHeat = predictEnergy({ ...baseInput, ambientTempC: 44 });
+  const coldWinter = predictEnergy({ ...baseInput, ambientTempC: 8 });
+
+  assert.ok(extremeHeat.meanKwh > mild.meanKwh, 'Extreme heat (>40C) increases battery thermal drain');
+  assert.ok(coldWinter.meanKwh > mild.meanKwh, 'Cold winter increases air density and internal resistance');
+});
+

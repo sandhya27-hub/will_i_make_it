@@ -40,6 +40,19 @@ export interface Segment {
   notes?: string;
 }
 
+export interface GeoCoordinate {
+  lat: number;
+  lng: number;
+  name?: string;
+}
+
+export interface RouteCoordinates {
+  origin: GeoCoordinate;
+  destination: GeoCoordinate;
+  midpoint: GeoCoordinate;
+  approxBearingDeg: number; // 0° = North, 90° = East, 180° = South, 270° = West
+}
+
 export interface Route {
   id: string;
   name: string;
@@ -54,6 +67,7 @@ export interface Route {
   segments: Segment[];
   tags: string[];
   description: string;
+  coordinates?: RouteCoordinates;
   provenance: Provenance;
 }
 
@@ -104,6 +118,7 @@ export interface ContributionBreakdown {
   elevationGainKwh: number;
   elevationDescentKwh: number; // negative or 0
   trafficStopStartKwh: number;
+  windAeroKwh: number; // Positive = headwind/crosswind drag, negative = tailwind assist
   ambientTempKwh: number;
   acLoadKwh: number;
   payloadKwh: number;
@@ -111,6 +126,37 @@ export interface ContributionBreakdown {
   drivingStyleKwh: number;
   auxElectronicsKwh: number;
   netTotalKwh: number;
+}
+
+export interface LocationWeather {
+  locationName: string;
+  lat: number;
+  lng: number;
+  tempC: number;
+  apparentTempC: number;
+  humidityPct: number;
+  windSpeedKph: number;
+  windDirectionDeg: number;
+  windGustsKph: number;
+  weatherCode: number;
+  conditionDescription: string;
+}
+
+export interface RouteWeatherData {
+  originWeather: LocationWeather;
+  destinationWeather: LocationWeather;
+  midpointWeather: LocationWeather;
+  avgTempC: number;
+  avgWindSpeedKph: number;
+  avgWindDirectionDeg: number;
+  routeBearingDeg: number;
+  effectiveHeadwindKph: number; // >0 is headwind, <0 is tailwind
+  crosswindKph: number;
+  windImpactVerdict: 'Headwind Resistance' | 'Tailwind Assist' | 'Neutral Wind' | 'Crosswind Drag';
+  suggestedWeatherCondition: WeatherCondition;
+  isLive: boolean;
+  statusMessage: string;
+  timestamp: string;
 }
 
 export interface SegmentPrediction {

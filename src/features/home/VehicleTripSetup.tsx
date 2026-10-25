@@ -24,7 +24,9 @@ import {
   Thermometer,
   RotateCcw,
   Sparkles,
+  CloudSun,
 } from 'lucide-react';
+import { RouteWeatherWidget } from '../../components/RouteWeatherWidget';
 
 export const VehicleTripSetup: React.FC = () => {
   const { state, dispatch, allCityPairs, activeRoute } = useStore();
@@ -137,6 +139,9 @@ export const VehicleTripSetup: React.FC = () => {
               <DataSourceTag provenance="simulated" label="Simulated Profile" />
             </div>
           </div>
+
+          {/* Real-time Open-Meteo Weather Widget */}
+          <RouteWeatherWidget />
 
           <div className="bg-stone-50 rounded-xl p-3 border border-[#E3E6E0] text-xs space-y-1.5">
             <div className="flex justify-between font-medium">
@@ -352,7 +357,7 @@ export const VehicleTripSetup: React.FC = () => {
               step={1}
               unit="°C"
               helperText="Pack thermal strain"
-              onChange={val => dispatch({ type: 'UPDATE_CONDITIONS', payload: { ambientTempC: val } })}
+              onChange={val => dispatch({ type: 'UPDATE_CONDITIONS', payload: { ambientTempC: val, autoSyncWeather: false } })}
             />
 
             <div>
@@ -362,7 +367,7 @@ export const VehicleTripSetup: React.FC = () => {
               <select
                 id="weather-condition-select"
                 value={conditions.weatherCondition}
-                onChange={e => dispatch({ type: 'UPDATE_CONDITIONS', payload: { weatherCondition: e.target.value as WeatherCondition } })}
+                onChange={e => dispatch({ type: 'UPDATE_CONDITIONS', payload: { weatherCondition: e.target.value as WeatherCondition, autoSyncWeather: false } })}
                 className="w-full text-xs font-medium bg-stone-50 border border-[#E3E6E0] rounded-xl p-2 text-[#1D2421] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F5D44]"
               >
                 <option value="clear">☀️ Clear / Dry</option>
@@ -370,6 +375,60 @@ export const VehicleTripSetup: React.FC = () => {
                 <option value="monsoon">🌧️ Monsoon Rain (Wet Drag)</option>
                 <option value="cool_winter">❄️ Cool / Winter</option>
               </select>
+            </div>
+          </div>
+
+          {/* Wind Speed & Aerodynamic Drag */}
+          <div className="p-3 bg-stone-50/80 rounded-xl border border-stone-200/80 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5 text-sky-600" />
+                <span className="text-xs font-bold text-[#1D2421]">Wind &amp; Aerodynamic Airspeed</span>
+                <Tooltip
+                  title="Relative Airspeed & Aerodynamic Drag"
+                  content="Highways amplify wind effects: a 20 km/h headwind against a vehicle cruising at 90 km/h increases aero drag power by ~40%! Tailwinds assist by reducing apparent airspeed."
+                />
+              </div>
+
+              {conditions.autoSyncWeather ? (
+                <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100/70 border border-emerald-300 px-2 py-0.5 rounded-full">
+                  Synced with Live API
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'APPLY_LIVE_WEATHER' })}
+                  className="text-[10px] font-bold text-[#0F5D44] hover:underline cursor-pointer"
+                >
+                  Reset to Live Weather
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Slider
+                id="effective-headwind-slider"
+                label="Effective Headwind Component"
+                value={conditions.effectiveHeadwindKph}
+                min={-30}
+                max={45}
+                step={1}
+                unit=" km/h"
+                helperText={conditions.effectiveHeadwindKph >= 0 ? '+ is Headwind (drag)' : '- is Tailwind (boost)'}
+                onChange={val => dispatch({ type: 'UPDATE_CONDITIONS', payload: { effectiveHeadwindKph: val, autoSyncWeather: false } })}
+              />
+
+              <Slider
+                id="ambient-wind-speed-slider"
+                label="Ambient Wind Speed"
+                value={conditions.windSpeedKph}
+                min={0}
+                max={60}
+                step={1}
+                unit=" km/h"
+                helperText="Total wind velocity"
+                onChange={val => dispatch({ type: 'UPDATE_CONDITIONS', payload: { windSpeedKph: val, autoSyncWeather: false } })}
+              />
             </div>
           </div>
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useReducer, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useMemo, useCallback, ReactNode } from 'react';
 import {
   VehicleType,
   VehiclePreset,
@@ -13,6 +13,7 @@ import {
   ConfidenceEvaluation,
   RouteEvaluation,
   RouteStopPlan,
+  RouteWeatherData,
 } from '../domain/types';
 import { VEHICLE_PRESETS } from '../data/vehicles';
 import { SAMPLE_ROUTES, ROUTE_CITY_PAIRS, RouteCityPair } from '../data/routes';
@@ -20,6 +21,7 @@ import { SAMPLE_CHARGERS } from '../data/chargers';
 import { predictEnergy, EnergyModelInputs } from '../domain/energyModel';
 import { evaluateConfidence } from '../domain/confidence';
 import { calculateReliabilityScore, estimateChargeSession } from '../domain/chargerReliability';
+import { fetchRouteWeather } from '../services/weatherService';
 
 export type NavTab = 'home' | 'routes' | 'chargers' | 'explain' | 'simulator' | 'about';
 
@@ -45,6 +47,11 @@ export interface TripConditionsState {
   luggageKg: number;
   ambientTempC: number;
   weatherCondition: WeatherCondition;
+  windSpeedKph: number;
+  windDirectionDeg: number;
+  effectiveHeadwindKph: number;
+  crosswindKph: number;
+  autoSyncWeather: boolean;
   drivingMode: DrivingMode;
   roadCondition: RoadCondition;
   trafficLevel: TrafficLevel;
@@ -56,6 +63,8 @@ export interface SimulatorOverrides {
   occupants?: number;
   luggageKg?: number;
   ambientTempC?: number;
+  windSpeedKph?: number;
+  effectiveHeadwindKph?: number;
   drivingMode?: DrivingMode;
   roadCondition?: RoadCondition;
   trafficLevel?: TrafficLevel;
@@ -81,6 +90,9 @@ export interface AppState {
   confidenceTarget: 80 | 90 | 95;
   customReservePct?: number;
   conditions: TripConditionsState;
+  routeWeather: RouteWeatherData | null;
+  isWeatherLoading: boolean;
+  weatherError: string | null;
   addedChargingStops: Array<{ stationId: string; targetSocPct: number }>;
   simulatorOverrides: SimulatorOverrides;
   savedScenarios: SavedScenario[];
@@ -96,6 +108,10 @@ export type Action =
   | { type: 'SELECT_ROUTE'; payload: string }
   | { type: 'SET_CONFIDENCE_TARGET'; payload: 80 | 90 | 95 }
   | { type: 'UPDATE_CONDITIONS'; payload: Partial<TripConditionsState> }
+  | { type: 'SET_ROUTE_WEATHER'; payload: { weather: RouteWeatherData; applyToConditions?: boolean } }
+  | { type: 'SET_WEATHER_LOADING'; payload: boolean }
+  | { type: 'TOGGLE_AUTO_SYNC_WEATHER'; payload: boolean }
+  | { type: 'APPLY_LIVE_WEATHER' }
   | { type: 'ADD_CHARGING_STOP'; payload: { stationId: string; targetSocPct: number } }
   | { type: 'REMOVE_CHARGING_STOP'; payload: string }
   | { type: 'SET_SIMULATOR_OVERRIDES'; payload: Partial<SimulatorOverrides> }
@@ -128,8 +144,13 @@ const initialConditions: TripConditionsState = {
   acIntensity: 'medium',
   occupants: 3,
   luggageKg: 35,
-  ambientTempC: 34,
+  ambientTempC: 32,
   weatherCondition: 'hot_humid',
+  windSpeedKph: 14,
+  windDirectionDeg: 80,
+  effectiveHeadwindKph: 12,
+  crosswindKph: 7,
+  autoSyncWeather: true,
   drivingMode: 'normal',
   roadCondition: 'smooth',
   trafficLevel: 'moderate',
@@ -143,6 +164,9 @@ const initialState: AppState = {
   selectedRouteId: 'route-blr-mys-expressway',
   confidenceTarget: 90,
   conditions: initialConditions,
+  routeWeather: null,
+  isWeatherLoading: false,
+  weatherError: null,
   addedChargingStops: [],
   simulatorOverrides: { enabled: false },
   savedScenarios: [],
@@ -244,6 +268,66 @@ function appReducer(state: AppState, action: Action): AppState {
         ...state,
         conditions: { ...state.conditions, ...action.payload },
       };
+    case 'SET_ROUTE_WEATHER': {
+      const weather = action.payload.weather;
+      const shouldApply = action.payload.applyToConditions ?? state.conditions.autoSyncWeather;
+      return {
+        ...state,
+        routeWeather: weather,
+        isWeatherLoading: false,
+        weatherError: null,
+        conditions: shouldApply
+          ? {
+              ...state.conditions,
+              ambientTempC: weather.avgTempC,
+              windSpeedKph: weather.avgWindSpeedKph,
+              windDirectionDeg: weather.avgWindDirectionDeg,
+              effectiveHeadwindKph: weather.effectiveHeadwindKph,
+              crosswindKph: weather.crosswindKph,
+              weatherCondition: weather.suggestedWeatherCondition,
+            }
+          : state.conditions,
+      };
+    }
+    case 'SET_WEATHER_LOADING':
+      return { ...state, isWeatherLoading: action.payload };
+    case 'TOGGLE_AUTO_SYNC_WEATHER': {
+      const enable = action.payload;
+      if (enable && state.routeWeather) {
+        return {
+          ...state,
+          conditions: {
+            ...state.conditions,
+            autoSyncWeather: true,
+            ambientTempC: state.routeWeather.avgTempC,
+            windSpeedKph: state.routeWeather.avgWindSpeedKph,
+            windDirectionDeg: state.routeWeather.avgWindDirectionDeg,
+            effectiveHeadwindKph: state.routeWeather.effectiveHeadwindKph,
+            crosswindKph: state.routeWeather.crosswindKph,
+            weatherCondition: state.routeWeather.suggestedWeatherCondition,
+          },
+        };
+      }
+      return {
+        ...state,
+        conditions: { ...state.conditions, autoSyncWeather: enable },
+      };
+    }
+    case 'APPLY_LIVE_WEATHER': {
+      if (!state.routeWeather) return state;
+      return {
+        ...state,
+        conditions: {
+          ...state.conditions,
+          ambientTempC: state.routeWeather.avgTempC,
+          windSpeedKph: state.routeWeather.avgWindSpeedKph,
+          windDirectionDeg: state.routeWeather.avgWindDirectionDeg,
+          effectiveHeadwindKph: state.routeWeather.effectiveHeadwindKph,
+          crosswindKph: state.routeWeather.crosswindKph,
+          weatherCondition: state.routeWeather.suggestedWeatherCondition,
+        },
+      };
+    }
     case 'ADD_CHARGING_STOP': {
       const exists = state.addedChargingStops.some(s => s.stationId === action.payload.stationId);
       if (exists) return state;
@@ -418,6 +502,7 @@ interface StoreContextValue {
   alternateRouteEvaluations: RouteEvaluation[];
   routeChargers: Charger[];
   allCityPairs: RouteCityPair[];
+  refreshWeather: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
@@ -442,6 +527,39 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       return () => window.removeEventListener('hashchange', onHashChange);
     }
   }, []);
+
+  // Fetch real-time weather data for the selected corridor
+  const refreshWeather = useCallback(async () => {
+    dispatch({ type: 'SET_WEATHER_LOADING', payload: true });
+    try {
+      const weather = await fetchRouteWeather(state.selectedCityPairId, true);
+      dispatch({ type: 'SET_ROUTE_WEATHER', payload: { weather } });
+    } catch (err: any) {
+      console.warn('Weather fetch error:', err);
+      dispatch({ type: 'SET_WEATHER_LOADING', payload: false });
+    }
+  }, [state.selectedCityPairId]);
+
+  // Initial and on-corridor-change real-time weather fetch
+  useEffect(() => {
+    let isMounted = true;
+    dispatch({ type: 'SET_WEATHER_LOADING', payload: true });
+    fetchRouteWeather(state.selectedCityPairId)
+      .then(weather => {
+        if (isMounted) {
+          dispatch({ type: 'SET_ROUTE_WEATHER', payload: { weather } });
+        }
+      })
+      .catch(err => {
+        console.warn('Initial weather fetch error:', err);
+        if (isMounted) {
+          dispatch({ type: 'SET_WEATHER_LOADING', payload: false });
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [state.selectedCityPairId]);
 
   // Active selected Route
   const activeRoute = useMemo(() => {
@@ -489,6 +607,11 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       luggageKg: isSimOverridden && sim.luggageKg !== undefined ? sim.luggageKg : state.conditions.luggageKg,
       ambientTempC: isSimOverridden && sim.ambientTempC !== undefined ? sim.ambientTempC : state.conditions.ambientTempC,
       weatherCondition: state.conditions.weatherCondition,
+      windSpeedKph: isSimOverridden && sim.windSpeedKph !== undefined ? sim.windSpeedKph : state.conditions.windSpeedKph,
+      effectiveHeadwindKph: isSimOverridden && sim.effectiveHeadwindKph !== undefined ? sim.effectiveHeadwindKph : state.conditions.effectiveHeadwindKph,
+      crosswindKph: state.conditions.crosswindKph,
+      windDirectionDeg: state.conditions.windDirectionDeg,
+      routeBearingDeg: activeRoute.coordinates?.approxBearingDeg,
       drivingMode: isSimOverridden && sim.drivingMode !== undefined ? sim.drivingMode : state.conditions.drivingMode,
       roadCondition: isSimOverridden && sim.roadCondition !== undefined ? sim.roadCondition : state.conditions.roadCondition,
       trafficLevel: isSimOverridden && sim.trafficLevel !== undefined ? sim.trafficLevel : state.conditions.trafficLevel,
@@ -560,6 +683,11 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         luggageKg: state.conditions.luggageKg,
         ambientTempC: state.conditions.ambientTempC,
         weatherCondition: state.conditions.weatherCondition,
+        windSpeedKph: state.conditions.windSpeedKph,
+        effectiveHeadwindKph: state.conditions.effectiveHeadwindKph,
+        crosswindKph: state.conditions.crosswindKph,
+        windDirectionDeg: state.conditions.windDirectionDeg,
+        routeBearingDeg: route.coordinates?.approxBearingDeg,
         drivingMode: state.conditions.drivingMode,
         roadCondition: state.conditions.roadCondition,
         trafficLevel: state.conditions.trafficLevel,
@@ -657,6 +785,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         alternateRouteEvaluations,
         routeChargers,
         allCityPairs: ROUTE_CITY_PAIRS,
+        refreshWeather,
       }}
     >
       {children}

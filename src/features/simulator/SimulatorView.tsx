@@ -44,6 +44,7 @@ export const SimulatorView: React.FC = () => {
   const activeOccupants = isEnabled && sim.occupants !== undefined ? sim.occupants : state.conditions.occupants;
   const activeLuggage = isEnabled && sim.luggageKg !== undefined ? sim.luggageKg : state.conditions.luggageKg;
   const activeTemp = isEnabled && sim.ambientTempC !== undefined ? sim.ambientTempC : state.conditions.ambientTempC;
+  const activeHeadwind = isEnabled && sim.effectiveHeadwindKph !== undefined ? sim.effectiveHeadwindKph : state.conditions.effectiveHeadwindKph;
   const activeMode = isEnabled && sim.drivingMode !== undefined ? sim.drivingMode : state.conditions.drivingMode;
   const activeTraffic = isEnabled && sim.trafficLevel !== undefined ? sim.trafficLevel : state.conditions.trafficLevel;
   const activeRoad = isEnabled && sim.roadCondition !== undefined ? sim.roadCondition : state.conditions.roadCondition;
@@ -84,6 +85,11 @@ export const SimulatorView: React.FC = () => {
       luggageKg: activeLuggage,
       ambientTempC: activeTemp,
       weatherCondition: state.conditions.weatherCondition,
+      windSpeedKph: state.conditions.windSpeedKph,
+      effectiveHeadwindKph: activeHeadwind,
+      crosswindKph: state.conditions.crosswindKph,
+      windDirectionDeg: state.conditions.windDirectionDeg,
+      routeBearingDeg: activeRoute.coordinates?.approxBearingDeg,
       drivingMode: activeMode,
       roadCondition: activeRoad,
       trafficLevel: activeTraffic,
@@ -110,6 +116,7 @@ export const SimulatorView: React.FC = () => {
     activeOccupants,
     activeLuggage,
     activeTemp,
+    activeHeadwind,
     activeMode,
     activeTraffic,
     activeRoad,
@@ -205,6 +212,13 @@ export const SimulatorView: React.FC = () => {
         highLabel: '24°C Ideal Thermal (+)',
         probDeltaLow: evalWith({ ambientTempC: 42 }) - baseProb,
         probDeltaHigh: evalWith({ ambientTempC: 24 }) - baseProb,
+      },
+      {
+        variable: 'Aerodynamic Wind Vector',
+        lowLabel: '+25 km/h Headwind (-)',
+        highLabel: '-20 km/h Tailwind (+)',
+        probDeltaLow: evalWith({ effectiveHeadwindKph: 25 }) - baseProb,
+        probDeltaHigh: evalWith({ effectiveHeadwindKph: -20 }) - baseProb,
       },
     ];
   }, [state.vehicle, state.conditions, activeRoute, baselineConfidence.arrivalProbability, state.confidenceTarget]);
@@ -311,6 +325,14 @@ export const SimulatorView: React.FC = () => {
               className="px-3 py-1.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 rounded-xl transition-colors cursor-pointer"
             >
               ⛰️ Steep Hills &amp; Rough Ghat Road
+            </button>
+
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'SET_SIMULATOR_OVERRIDES', payload: { effectiveHeadwindKph: 28 } })}
+              className="px-3 py-1.5 text-xs font-semibold bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 rounded-xl transition-colors cursor-pointer"
+            >
+              💨 28 km/h Highway Headwind
             </button>
           </div>
         </div>
@@ -443,6 +465,19 @@ export const SimulatorView: React.FC = () => {
                 onChange={val => dispatch({ type: 'SET_SIMULATOR_OVERRIDES', payload: { occupants: val } })}
               />
             </div>
+
+            {/* Aerodynamic Wind Vector Override */}
+            <Slider
+              id="sim-headwind-slider"
+              label="Effective Headwind / Tailwind"
+              value={activeHeadwind}
+              min={-30}
+              max={45}
+              step={1}
+              unit=" km/h"
+              helperText={activeHeadwind >= 0 ? '+ Headwind (adds aero drag)' : '- Tailwind (aero assist)'}
+              onChange={val => dispatch({ type: 'SET_SIMULATOR_OVERRIDES', payload: { effectiveHeadwindKph: val } })}
+            />
           </Card>
         </div>
 

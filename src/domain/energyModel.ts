@@ -31,8 +31,14 @@ export interface EnergyModelInputs {
   acIntensity: AcIntensity;
   occupants: number;
   luggageKg: number;
+  // Environmental / Weather factors
   ambientTempC: number;
   weatherCondition: WeatherCondition;
+  windSpeedKph?: number; // Ambient wind speed (default: 0)
+  windDirectionDeg?: number; // Meteorological direction wind blows from (0-360)
+  routeBearingDeg?: number; // Direction vehicle travels towards (0-360)
+  effectiveHeadwindKph?: number; // Direct headwind component (+ headwind, - tailwind)
+  crosswindKph?: number; // Direct crosswind component
   drivingMode: DrivingMode;
   roadCondition: RoadCondition;
   trafficLevel: TrafficLevel;
@@ -128,6 +134,38 @@ export function predictEnergy(
     tempFactor += 0.04; // water displacement on tires
   }
 
+  // Resolve effective headwind and crosswind components
+  let effectiveHeadwindKph = 0;
+  let crosswindKph = 0;
+
+  if (inputs.effectiveHeadwindKph !== undefined) {
+    effectiveHeadwindKph = inputs.effectiveHeadwindKph;
+  } else if (
+    inputs.windSpeedKph !== undefined &&
+    inputs.windDirectionDeg !== undefined &&
+    inputs.routeBearingDeg !== undefined
+  ) {
+    // Meteorological wind direction is where the wind blows FROM.
+    // Vehicle travels towards routeBearingDeg.
+    // An angle difference of 0 rad means wind opposes vehicle directly (headwind).
+    const angleDiffRad = ((inputs.windDirectionDeg - inputs.routeBearingDeg) * Math.PI) / 180;
+    effectiveHeadwindKph = inputs.windSpeedKph * Math.cos(angleDiffRad);
+  } else if (inputs.windSpeedKph !== undefined) {
+    // If only wind speed is given without direction, assume typical slight corridor headwind resistance (50%)
+    effectiveHeadwindKph = inputs.windSpeedKph * 0.5;
+  }
+
+  if (inputs.crosswindKph !== undefined) {
+    crosswindKph = inputs.crosswindKph;
+  } else if (
+    inputs.windSpeedKph !== undefined &&
+    inputs.windDirectionDeg !== undefined &&
+    inputs.routeBearingDeg !== undefined
+  ) {
+    const angleDiffRad = ((inputs.windDirectionDeg - inputs.routeBearingDeg) * Math.PI) / 180;
+    crosswindKph = Math.abs(inputs.windSpeedKph * Math.sin(angleDiffRad));
+  }
+
   // Two-wheelers do not have cabin air conditioning
   const actualAcPower = vehicleType === 'two_wheeler' ? 0 : assumptions.hvacPowerKw[acIntensity];
   const auxPower = assumptions.auxPowerKw[vehicleType];
@@ -140,6 +178,7 @@ export function predictEnergy(
   let sumElevationGainKwh = 0;
   let sumElevationDescentKwh = 0;
   let sumTrafficKwh = 0;
+  let sumWindKwh = 0;
   let sumTempKwh = 0;
   let sumAcKwh = 0;
   let sumPayloadKwh = 0;
@@ -160,7 +199,6 @@ export function predictEnergy(
 
     // 1. Baseline rolling + aero at reference conditions (solo, 25C, flat, smooth, normal)
     // Calibrated so baseline tractive energy matches the vehicle's entered baselineWhPerKm
-    // EXTENSION POINT: replace with telemetry calibration scalar fitted per vehicle
     const telemetryCalibrationScalar = 0.675;
     const refEnergyKwh = (distKm * (baselineWhPerKm / 1000)) * telemetryCalibrationScalar;
 
@@ -201,8 +239,39 @@ export function predictEnergy(
     const segAcKwh = actualAcPower * durationHours;
     const segAuxKwh = auxPower * durationHours;
 
-    // 7. Ambient temperature & weather impact on battery and aero
+    // 7. Ambient temperature & weather impact on battery pack and thermal management
+    // At ambient > 32°C, active battery chiller pump and fan operate continuously; at <15°C, cell internal resistance rises
     const segTempKwh = (refEnergyKwh + segElevationGainKwh) * tempFactor;
+
+    // 8. Aerodynamic Wind Drag & Relative Airspeed Model
+    // Relative air velocity along vehicle longitudinal axis (m/s)
+    const vVehMps = speedMps;
+    const vHeadMps = effectiveHeadwindKph / 3.6;
+    const vCrossMps = crosswindKph / 3.6;
+    const vRelX = vVehMps + vHeadMps;
+    const vApp = Math.sqrt(Math.max(0, vRelX) ** 2 + vCrossMps ** 2);
+    const yawRad = Math.atan2(vCrossMps, Math.max(0.1, Math.abs(vRelX)));
+    const cdAYaw = inputs.cdA * (1 + 0.35 * Math.sin(yawRad) ** 2);
+
+    const pAeroCalmWatts = 0.5 * effectiveAirDensity * inputs.cdA * Math.pow(vVehMps, 3);
+    const fDragWind = 0.5 * effectiveAirDensity * cdAYaw * vApp * vRelX;
+    const pAeroWindWatts = fDragWind * vVehMps;
+
+    let deltaPAeroWatts = pAeroWindWatts - pAeroCalmWatts;
+    if (Math.abs(deltaPAeroWatts) < 1e-4 || (Math.abs(effectiveHeadwindKph) < 1e-4 && Math.abs(crosswindKph) < 1e-4)) {
+      deltaPAeroWatts = 0;
+    }
+    // Physical limit: tailwind assistance cannot exceed 70% of calm aero power
+    if (deltaPAeroWatts < 0) {
+      deltaPAeroWatts = Math.max(-0.70 * pAeroCalmWatts, deltaPAeroWatts);
+    }
+
+    let segWindKwh = 0;
+    if (deltaPAeroWatts >= 0) {
+      segWindKwh = ((deltaPAeroWatts * durationHours) / 1000) / assumptions.drivetrainEfficiency;
+    } else {
+      segWindKwh = ((deltaPAeroWatts * durationHours) / 1000) * assumptions.drivetrainEfficiency;
+    }
 
     // Net segment energy
     const segNetKwh = Math.max(
@@ -216,7 +285,8 @@ export function predictEnergy(
         roughnessExtraKwh +
         segAcKwh +
         segAuxKwh +
-        segTempKwh
+        segTempKwh +
+        segWindKwh
     );
 
     cumulativeEnergyKwh += segNetKwh;
@@ -231,6 +301,7 @@ export function predictEnergy(
       elevationGainKwh: segElevationGainKwh,
       elevationDescentKwh: segElevationDescentKwh,
       trafficStopStartKwh: trafficExtraKwh,
+      windAeroKwh: segWindKwh,
       ambientTempKwh: segTempKwh,
       acLoadKwh: segAcKwh,
       payloadKwh: extraPayloadEnergyKwh,
@@ -255,6 +326,7 @@ export function predictEnergy(
     sumElevationGainKwh += segElevationGainKwh;
     sumElevationDescentKwh += segElevationDescentKwh;
     sumTrafficKwh += trafficExtraKwh;
+    sumWindKwh += segWindKwh;
     sumTempKwh += segTempKwh;
     sumAcKwh += segAcKwh;
     sumPayloadKwh += extraPayloadEnergyKwh;
@@ -271,12 +343,14 @@ export function predictEnergy(
   // Elevation sigma: ~8% of total elevation energy
   // Traffic sigma: ~15% of traffic energy
   // Weather / HVAC sigma: ~12% of thermal energy
-  // Length-dependent model sigma: ~0.02 kWh per sqrt(km)
+  // Wind sigma: ~16% of wind aerodynamic energy
+  // Length-dependent model sigma: ~0.035 kWh per sqrt(km)
   const varElevation = Math.pow((sumElevationGainKwh + Math.abs(sumElevationDescentKwh)) * 0.08, 2);
   const varTraffic = Math.pow(sumTrafficKwh * 0.16, 2);
   const varThermal = Math.pow((sumAcKwh + sumTempKwh) * 0.12, 2);
+  const varWind = Math.pow(Math.abs(sumWindKwh) * 0.16, 2);
   const varDistance = Math.pow(Math.sqrt(Math.max(1, totalDistKm)) * 0.035, 2);
-  const totalVariance = varElevation + varTraffic + varThermal + varDistance + Math.pow(totalMeanKwh * 0.05, 2);
+  const totalVariance = varElevation + varTraffic + varThermal + varWind + varDistance + Math.pow(totalMeanKwh * 0.05, 2);
   const stdKwh = Math.max(0.3, Math.sqrt(totalVariance));
 
   // P10, P50, P90 percentiles (Z = 1.282 for 80% confidence interval, 10th to 90th percentile)
@@ -289,6 +363,7 @@ export function predictEnergy(
     elevationGainKwh: sumElevationGainKwh,
     elevationDescentKwh: sumElevationDescentKwh,
     trafficStopStartKwh: sumTrafficKwh,
+    windAeroKwh: sumWindKwh,
     ambientTempKwh: sumTempKwh,
     acLoadKwh: sumAcKwh,
     payloadKwh: sumPayloadKwh,

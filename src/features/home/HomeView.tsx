@@ -21,6 +21,7 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
+import { RouteWeatherWidget } from '../../components/RouteWeatherWidget';
 import { formatKm, formatKwh, formatPercent } from '../../domain/format';
 
 export const HomeView: React.FC = () => {
@@ -68,6 +69,7 @@ export const HomeView: React.FC = () => {
   // Top 3 factors right now
   const breakdownEntries = [
     { name: 'Elevation Ascent', kwh: activePrediction.breakdown.elevationGainKwh, desc: 'Gravity work during hill climbs' },
+    { name: 'Wind Aero Drag', kwh: activePrediction.breakdown.windAeroKwh, desc: 'Headwind resistance or tailwind boost' },
     { name: 'Cabin A/C Load', kwh: activePrediction.breakdown.acLoadKwh, desc: 'Continuous cooling compressor draw' },
     { name: 'Traffic Stop-Start', kwh: activePrediction.breakdown.trafficStopStartKwh, desc: 'Inertial kinetic energy losses' },
     { name: 'Extra Payload', kwh: activePrediction.breakdown.payloadKwh, desc: 'Passenger & luggage rolling resistance' },
@@ -259,6 +261,10 @@ export const HomeView: React.FC = () => {
                 <p className="text-xs text-stone-600 mt-2 line-clamp-2 leading-relaxed">
                   {activeRoute.description}
                 </p>
+
+                <div className="mt-3">
+                  <RouteWeatherWidget compact={true} />
+                </div>
               </div>
 
               <div className="mt-4 pt-3 border-t border-[#E3E6E0] flex justify-between items-center">
@@ -293,8 +299,8 @@ export const HomeView: React.FC = () => {
                         <div className="font-semibold text-[#1D2421]">{f.name}</div>
                         <div className="text-[10px] text-[#5A645F]">{f.desc}</div>
                       </div>
-                      <span className="font-mono font-bold text-amber-800">
-                        +{f.kwh.toFixed(1)} kWh
+                      <span className={`font-mono font-bold ${f.kwh < 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {f.kwh > 0 ? `+${f.kwh.toFixed(1)}` : `${f.kwh.toFixed(1)}`} kWh
                       </span>
                     </div>
                   ))}
