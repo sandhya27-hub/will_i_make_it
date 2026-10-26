@@ -1,14 +1,9 @@
 import React, { useState } from 'react';
 import { useStore } from '../../state/storeContext';
-import { Card } from '../../components/Card';
 import { RouteCard } from './RouteCard';
 import { RouteSchematic } from './RouteSchematic';
 import { ElevationProfile } from './ElevationProfile';
 import { SegmentedControl } from '../../components/SegmentedControl';
-import { Tooltip } from '../../components/Tooltip';
-import { DataSourceTag } from '../../components/DataSourceTag';
-import { MapPin, Navigation, Compass, Layers, CheckCircle } from 'lucide-react';
-
 import { VoiceRouteSearch } from './VoiceRouteSearch';
 
 export const RoutesView: React.FC = () => {
@@ -19,7 +14,6 @@ export const RoutesView: React.FC = () => {
     activePrediction,
     alternateRouteEvaluations,
     routeChargers,
-    allCityPairs,
   } = useStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -27,29 +21,30 @@ export const RoutesView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header controls & Confidence Target */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-[#E3E6E0] shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-xs">
         <div>
-          <h2 className="text-lg font-bold text-[#1D2421]">Route Planner &amp; Confidence Ranking</h2>
-          <p className="text-xs text-[#5A645F] mt-0.5">
-            Indian highway corridors evaluated by statistical arrival probability, not mean range.
+          <h2 className="text-lg font-bold text-stone-900">Highway Route Planner</h2>
+          <p className="text-xs text-stone-500 mt-0.5">
+            Compare route alternatives, elevation ghats, and verified fast-charging stations.
           </p>
         </div>
 
-        {/* Confidence target selector */}
+        {/* Safety margin target selector */}
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <span className="text-[11px] font-semibold text-[#5A645F] block">Confidence Target</span>
-            <span className="text-xs text-stone-500">Requires &ge; {state.confidenceTarget}% certainty</span>
+            <span className="text-xs font-semibold text-stone-700 block">Safety Target</span>
+            <span className="text-xs text-stone-500">&ge; {state.confidenceTarget}% certainty</span>
           </div>
-          <div className="w-38">
+          <div className="w-52">
             <SegmentedControl<80 | 90 | 95>
               name="route-confidence-target"
+              size="sm"
               value={state.confidenceTarget}
               onChange={val => dispatch({ type: 'SET_CONFIDENCE_TARGET', payload: val })}
               options={[
-                { value: 80, label: '80%' },
-                { value: 90, label: '90%' },
-                { value: 95, label: '95%' },
+                { value: 80, label: '80% Eco' },
+                { value: 90, label: '90% Safe' },
+                { value: 95, label: '95% Max' },
               ]}
             />
           </div>
@@ -60,25 +55,22 @@ export const RoutesView: React.FC = () => {
       <VoiceRouteSearch onSearchChange={term => setSearchTerm(term)} />
 
       {/* Active Route Visualizations: Schematic & Elevation Profile */}
-      <div className="space-y-4 bg-white p-5 rounded-2xl border border-[#E3E6E0]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#E3E6E0] gap-2">
+      <div className="space-y-4 bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-stone-200 gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#0F5D44] uppercase tracking-wider">
-                Visualizing Active Route
+              <span className="text-xs font-bold text-[#0F5D44]">
+                Active Highway Route
               </span>
               <span className="text-xs font-mono font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded">
                 {activeRoute.distanceKm} km
               </span>
             </div>
-            <h3 className="text-base font-bold text-[#1D2421] mt-0.5">{activeRoute.name}</h3>
+            <h3 className="text-base font-bold text-stone-900 mt-0.5">{activeRoute.name}</h3>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#5A645F] font-medium">
-              Start SoC: <strong>{state.vehicle.currentSocPct}%</strong>
-            </span>
-            <DataSourceTag provenance="simulated" />
+          <div className="text-xs text-stone-500 font-medium">
+            Departing with <strong>{state.vehicle.currentSocPct}% Battery</strong>
           </div>
         </div>
 
@@ -97,16 +89,13 @@ export const RoutesView: React.FC = () => {
 
       {/* Alternative Routes Comparison List */}
       <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <div>
-            <h3 className="text-sm font-bold text-[#1D2421] uppercase tracking-wider">
-              Corridor Alternatives ({alternateRouteEvaluations.length})
-            </h3>
-            <p className="text-xs text-[#5A645F]">
-              Ranked by arrival probability against your {state.confidenceTarget}% confidence target
-            </p>
-          </div>
-          <DataSourceTag provenance="estimated" label="Confidence Evaluated" />
+        <div className="mb-3 px-1">
+          <h3 className="text-sm font-bold text-stone-900">
+            Available Route Options ({alternateRouteEvaluations.length})
+          </h3>
+          <p className="text-xs text-stone-500">
+            Evaluated by arrival certainty against your {state.confidenceTarget}% safety target
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4">

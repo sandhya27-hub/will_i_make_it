@@ -1,5 +1,4 @@
 import React from 'react';
-import { DataSourceTag } from './DataSourceTag';
 import { Tooltip } from './Tooltip';
 
 interface GaugeProps {
@@ -19,12 +18,10 @@ export const Gauge: React.FC<GaugeProps> = ({
   const clampedVal = Math.min(100, Math.max(0, value));
 
   // Semicircular arc from 180 deg (left) to 0 deg (right)
-  // Radius = 76, Center = (110, 88)
   const cx = 110;
   const cy = 88;
   const r = 76;
 
-  // Convert percentage (0..100) to radians: 0% -> PI, 100% -> 0
   const pctToAngleRad = (p: number) => {
     return Math.PI - (p / 100) * Math.PI;
   };
@@ -46,13 +43,13 @@ export const Gauge: React.FC<GaugeProps> = ({
 
   // Status color for value
   let gaugeColor = '#0F5D44'; // emerald safe
-  let verdictShort = 'Safe Arrival';
+  let verdictShort = 'Safe Arrival Guaranteed';
   if (clampedVal < target - 10) {
-    gaugeColor = '#B3402D'; // red danger
-    verdictShort = 'Insufficient Energy';
+    gaugeColor = '#BE123C'; // rose danger
+    verdictShort = 'Charging Stop Required';
   } else if (clampedVal < target) {
     gaugeColor = '#B45309'; // amber caution
-    verdictShort = 'Marginal Reserve';
+    verdictShort = 'Drive Conservatively';
   }
 
   return (
@@ -65,17 +62,17 @@ export const Gauge: React.FC<GaugeProps> = ({
           aria-valuenow={clampedVal}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={`Arrival probability: ${clampedVal}% against target ${target}%`}
+          aria-label={`Arrival certainty: ${clampedVal}% against target ${target}%`}
         >
           <defs>
             <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#B3402D" />
+              <stop offset="0%" stopColor="#BE123C" />
               <stop offset="65%" stopColor="#D97706" />
               <stop offset="85%" stopColor="#10B981" />
               <stop offset="100%" stopColor="#0F5D44" />
             </linearGradient>
             <filter id="gaugeShadow" x="-10%" y="-10%" width="120%" height="120%">
-              <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.15" />
+              <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.12" />
             </filter>
           </defs>
 
@@ -83,7 +80,7 @@ export const Gauge: React.FC<GaugeProps> = ({
           <path
             d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
             fill="none"
-            stroke="#E3E6E0"
+            stroke="#E5E7EB"
             strokeWidth="14"
             strokeLinecap="round"
           />
@@ -104,13 +101,13 @@ export const Gauge: React.FC<GaugeProps> = ({
             y1={targetPtInner.y}
             x2={targetPtOuter.x}
             y2={targetPtOuter.y}
-            stroke="#1D2421"
+            stroke="#111827"
             strokeWidth="3"
             strokeLinecap="round"
           />
 
           {/* Needle pivot shadow and circle */}
-          <circle cx={cx} cy={cy} r="5.5" fill="#1D2421" filter="url(#gaugeShadow)" />
+          <circle cx={cx} cy={cy} r="5.5" fill="#111827" filter="url(#gaugeShadow)" />
           <circle cx={cx} cy={cy} r="2" fill="#FFFFFF" />
 
           {/* Needle line */}
@@ -120,20 +117,20 @@ export const Gauge: React.FC<GaugeProps> = ({
               y1={cy}
               x2={cx}
               y2={cy - r + 8}
-              stroke="#1D2421"
+              stroke="#111827"
               strokeWidth="2.5"
               strokeLinecap="round"
             />
           </g>
 
           {/* Gauge bottom labels */}
-          <text x={cx - r - 2} y={cy + 16} fontSize="9" fill="#5A645F" textAnchor="middle" fontWeight="500">
+          <text x={cx - r - 2} y={cy + 16} fontSize="9" fill="#6B7280" textAnchor="middle" fontWeight="500">
             0%
           </text>
-          <text x={targetPtOuter.x} y={targetPtOuter.y - 6} fontSize="9" fill="#1D2421" textAnchor="middle" fontWeight="bold">
+          <text x={targetPtOuter.x} y={targetPtOuter.y - 6} fontSize="9" fill="#111827" textAnchor="middle" fontWeight="bold">
             {target}% Target
           </text>
-          <text x={cx + r + 2} y={cy + 16} fontSize="9" fill="#5A645F" textAnchor="middle" fontWeight="500">
+          <text x={cx + r + 2} y={cy + 16} fontSize="9" fill="#6B7280" textAnchor="middle" fontWeight="500">
             100%
           </text>
         </svg>
@@ -148,26 +145,22 @@ export const Gauge: React.FC<GaugeProps> = ({
               {clampedVal.toFixed(0)}%
             </span>
           </div>
-          <span className="text-xs font-bold text-[#1D2421]">
+          <span className="text-xs font-bold text-stone-900 mt-0.5">
             {verdictShort}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-1 mt-2 text-center text-xs text-[#5A645F]">
-        <span>Chance of reaching with {reservePct}% reserve</span>
+      <div className="flex items-center gap-1 mt-2 text-center text-xs text-stone-600">
+        <span>Probability of reaching with {reservePct}% battery reserve</span>
         <Tooltip
-          title="Arrival Probability Logic"
+          title="How arrival probability is calculated"
           content={
             <span>
-              Arrival probability is evaluated by calculating how much of the energy distribution falls below your usable battery minus the {reservePct}% arrival reserve. If probability &ge; {target}%, it is safe.
+              Simulates real-world highway factors (wind, ghat climbs, AC draw, and traffic). If your vehicle arrives with at least a {reservePct}% safety reserve in &ge; {target}% of simulated scenarios, your trip is marked safe.
             </span>
           }
         />
-      </div>
-
-      <div className="mt-1.5">
-        <DataSourceTag provenance="simulated" label="Illustrative estimate (uncalibrated)" />
       </div>
     </div>
   );

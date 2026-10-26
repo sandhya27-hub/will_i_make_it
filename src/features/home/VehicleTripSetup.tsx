@@ -79,14 +79,14 @@ export const VehicleTripSetup: React.FC = () => {
       </div>
 
       {/* Segmented Tab Switcher within setup */}
-      <div className="flex border-b border-[#E3E6E0] -mt-1 gap-4 text-xs font-semibold">
+      <div className="flex border-b border-stone-200 -mt-1 gap-4 text-xs font-semibold">
         <button
           type="button"
           onClick={() => setActiveTab('trip')}
-          className={`pb-2 transition-colors relative cursor-pointer ${
+          className={`pb-2.5 transition-colors relative cursor-pointer ${
             activeTab === 'trip'
               ? 'text-[#0F5D44] font-bold border-b-2 border-[#0F5D44]'
-              : 'text-[#5A645F] hover:text-[#1D2421]'
+              : 'text-stone-500 hover:text-stone-900'
           }`}
         >
           Corridor &amp; Route
@@ -94,10 +94,10 @@ export const VehicleTripSetup: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('vehicle')}
-          className={`pb-2 transition-colors relative cursor-pointer ${
+          className={`pb-2.5 transition-colors relative cursor-pointer ${
             activeTab === 'vehicle'
               ? 'text-[#0F5D44] font-bold border-b-2 border-[#0F5D44]'
-              : 'text-[#5A645F] hover:text-[#1D2421]'
+              : 'text-stone-500 hover:text-stone-900'
           }`}
         >
           Vehicle &amp; Battery
@@ -105,13 +105,13 @@ export const VehicleTripSetup: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('conditions')}
-          className={`pb-2 transition-colors relative cursor-pointer ${
+          className={`pb-2.5 transition-colors relative cursor-pointer ${
             activeTab === 'conditions'
               ? 'text-[#0F5D44] font-bold border-b-2 border-[#0F5D44]'
-              : 'text-[#5A645F] hover:text-[#1D2421]'
+              : 'text-stone-500 hover:text-stone-900'
           }`}
         >
-          AC &amp; Conditions
+          AC &amp; Weather
         </button>
       </div>
 
@@ -119,14 +119,14 @@ export const VehicleTripSetup: React.FC = () => {
       {activeTab === 'trip' && (
         <div className="space-y-4 animate-in fade-in duration-100">
           <div>
-            <label htmlFor="city-pair-select" className="text-xs font-semibold text-[#1D2421] block mb-1">
-              Indian Highway Corridor / City Pair
+            <label htmlFor="city-pair-select" className="text-xs font-semibold text-stone-900 block mb-1">
+              Indian Highway Corridor
             </label>
             <select
               id="city-pair-select"
               value={selectedCityPairId}
               onChange={e => dispatch({ type: 'SET_CITY_PAIR', payload: e.target.value })}
-              className="w-full text-xs font-medium bg-stone-50 border border-[#E3E6E0] rounded-xl p-2.5 text-[#1D2421] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
+              className="w-full text-xs font-medium bg-white border border-stone-200 rounded-xl p-2.5 text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30 cursor-pointer"
             >
               {allCityPairs.map(cp => (
                 <option key={cp.id} value={cp.id}>
@@ -134,41 +134,41 @@ export const VehicleTripSetup: React.FC = () => {
                 </option>
               ))}
             </select>
-            <div className="flex items-center justify-between text-[11px] text-[#5A645F] mt-1.5 px-0.5">
-              <span>Selected Route: <strong>{activeRoute.name}</strong></span>
-              <DataSourceTag provenance="simulated" label="Simulated Profile" />
+            <div className="flex items-center justify-between text-[11px] text-stone-500 mt-1.5 px-0.5">
+              <span>Active route: <strong className="text-stone-800">{activeRoute.name}</strong></span>
+              <span>{activeRoute.distanceKm} km</span>
             </div>
           </div>
 
           {/* Real-time Open-Meteo Weather Widget */}
           <RouteWeatherWidget />
 
-          <div className="bg-stone-50 rounded-xl p-3 border border-[#E3E6E0] text-xs space-y-1.5">
+          <div className="bg-stone-50 rounded-xl p-3 border border-stone-200 text-xs space-y-1.5">
             <div className="flex justify-between font-medium">
-              <span className="text-[#5A645F]">Distance &amp; Time:</span>
-              <span className="text-[#1D2421] font-mono">{activeRoute.distanceKm} km &bull; ~{activeRoute.estMinutes} mins</span>
+              <span className="text-stone-500">Trip Distance &amp; Time:</span>
+              <span className="text-stone-900 font-mono">{activeRoute.distanceKm} km &bull; ~{activeRoute.estMinutes} mins</span>
             </div>
             <div className="flex justify-between font-medium">
-              <span className="text-[#5A645F]">Elevation Profile:</span>
-              <span className="text-[#1D2421] font-mono">+{activeRoute.elevationGainM}m climb / -{activeRoute.elevationDescentM}m drop</span>
+              <span className="text-stone-500">Elevation Profile:</span>
+              <span className="text-stone-900 font-mono">+{activeRoute.elevationGainM}m climb / -{activeRoute.elevationDescentM}m drop</span>
             </div>
             <div className="flex justify-between font-medium">
-              <span className="text-[#5A645F]">Surface &amp; Grade:</span>
-              <span className="text-[#1D2421] capitalize">{activeRoute.highwayType.replace('_', ' ')}</span>
+              <span className="text-stone-500">Highway Type:</span>
+              <span className="text-stone-900 capitalize">{activeRoute.highwayType.replace('_', ' ')}</span>
             </div>
           </div>
 
           {/* Quick Battery SoC Slider right on the first screen */}
-          <div className="pt-2 border-t border-[#E3E6E0]">
+          <div className="pt-2 border-t border-stone-200">
             <Slider
               id="home-soc-slider"
-              label="Starting Battery State of Charge (SoC)"
+              label="Starting Battery Charge"
               value={vehicle.currentSocPct}
               min={5}
               max={100}
               step={1}
               unit="%"
-              helperText="Drag to test arrival certainty"
+              helperText="Adjust to see if you can make it with your current charge"
               onChange={val => dispatch({ type: 'UPDATE_VEHICLE_FIELD', payload: { currentSocPct: val } })}
             />
           </div>

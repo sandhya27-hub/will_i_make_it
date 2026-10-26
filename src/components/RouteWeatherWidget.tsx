@@ -115,19 +115,14 @@ export const RouteWeatherWidget: React.FC<RouteWeatherWidgetProps> = ({ compact 
         </div>
 
         <div className="flex items-center gap-1.5">
-          <DataSourceTag
-            provenance={routeWeather.isLive ? 'measured' : 'estimated'}
-            label={routeWeather.isLive ? 'Live API' : 'Cached Profile'}
-          />
-
           <button
             type="button"
             onClick={() => refreshWeather()}
             disabled={isWeatherLoading}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 hover:text-[#0F5D44] bg-stone-100 hover:bg-stone-200/70 border border-stone-300/80 px-2 py-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 hover:text-[#0F5D44] bg-stone-100 hover:bg-stone-200/70 border border-stone-300 px-2.5 py-1 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 ${isWeatherLoading ? 'animate-spin text-[#0F5D44]' : ''}`} />
-            <span>{isWeatherLoading ? 'Fetching...' : 'Sync'}</span>
+            <span>{isWeatherLoading ? 'Fetching...' : 'Sync Live'}</span>
           </button>
         </div>
       </div>
@@ -135,32 +130,32 @@ export const RouteWeatherWidget: React.FC<RouteWeatherWidgetProps> = ({ compact 
       {/* Main Meteorological Metrics Grid (2x2) */}
       <div className="grid grid-cols-2 gap-2.5">
         {/* Metric 1: Ambient Temperature */}
-        <div className="bg-white p-2.5 rounded-xl border border-stone-200/70 flex flex-col justify-between">
-          <span className="text-[10px] uppercase font-bold text-stone-500 tracking-wider flex items-center gap-1">
-            <Thermometer className="w-3 h-3 text-amber-600" />
-            Ambient Temp
+        <div className="bg-white p-2.5 rounded-xl border border-stone-200 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-stone-600 flex items-center gap-1">
+            <Thermometer className="w-3.5 h-3.5 text-amber-600" />
+            Outside Temp
           </span>
           <div className="mt-1">
-            <div className="text-base font-extrabold text-[#1D2421] font-mono">
+            <div className="text-base font-extrabold text-stone-900 font-mono">
               {routeWeather.avgTempC}°C
             </div>
-            <div className="text-[10px] text-stone-500 capitalize truncate">
+            <div className="text-[11px] text-stone-500 capitalize truncate">
               {routeWeather.midpointWeather.conditionDescription}
             </div>
           </div>
         </div>
 
         {/* Metric 2: Ambient Wind Speed & Direction */}
-        <div className="bg-white p-2.5 rounded-xl border border-stone-200/70 flex flex-col justify-between">
-          <span className="text-[10px] uppercase font-bold text-stone-500 tracking-wider flex items-center gap-1">
-            <Wind className="w-3 h-3 text-sky-600" />
+        <div className="bg-white p-2.5 rounded-xl border border-stone-200 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-stone-600 flex items-center gap-1">
+            <Wind className="w-3.5 h-3.5 text-sky-600" />
             Wind Speed
           </span>
           <div className="mt-1">
-            <div className="text-base font-extrabold text-[#1D2421] font-mono">
+            <div className="text-base font-extrabold text-stone-900 font-mono">
               {routeWeather.avgWindSpeedKph} <span className="text-xs font-normal">km/h</span>
             </div>
-            <div className="text-[10px] text-stone-500 flex items-center gap-1">
+            <div className="text-[11px] text-stone-500 flex items-center gap-1">
               <span
                 className="inline-block transform transition-transform"
                 style={{ transform: `rotate(${routeWeather.avgWindDirectionDeg}deg)` }}
@@ -173,16 +168,16 @@ export const RouteWeatherWidget: React.FC<RouteWeatherWidgetProps> = ({ compact 
         </div>
 
         {/* Metric 3: Route Travel Bearing */}
-        <div className="bg-white p-2.5 rounded-xl border border-stone-200/70 flex flex-col justify-between">
-          <span className="text-[10px] uppercase font-bold text-stone-500 tracking-wider flex items-center gap-1">
-            <Navigation className="w-3 h-3 text-[#0F5D44]" />
+        <div className="bg-white p-2.5 rounded-xl border border-stone-200 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-stone-600 flex items-center gap-1">
+            <Navigation className="w-3.5 h-3.5 text-[#0F5D44]" />
             Route Heading
           </span>
           <div className="mt-1">
-            <div className="text-base font-extrabold text-[#1D2421] font-mono">
+            <div className="text-base font-extrabold text-stone-900 font-mono">
               {routeWeather.routeBearingDeg}°
             </div>
-            <div className="text-[10px] text-stone-500">
+            <div className="text-[11px] text-stone-500">
               {getWindDirectionCardinal(routeWeather.routeBearingDeg)} heading
             </div>
           </div>
@@ -190,9 +185,9 @@ export const RouteWeatherWidget: React.FC<RouteWeatherWidgetProps> = ({ compact 
 
         {/* Metric 4: Effective Aerodynamic Impact */}
         <div className={`p-2.5 rounded-xl border flex flex-col justify-between ${windVerdictBg}`}>
-          <span className="text-[10px] uppercase font-bold tracking-wider flex items-center gap-1 opacity-80">
-            <Sparkles className="w-3 h-3" />
-            Aero Impact
+          <span className="text-xs font-semibold flex items-center gap-1 opacity-90">
+            <Sparkles className="w-3.5 h-3.5" />
+            Highway Wind Effect
           </span>
           <div className="mt-1">
             <div className="text-sm font-extrabold font-mono truncate">

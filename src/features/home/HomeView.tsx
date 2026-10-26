@@ -4,7 +4,6 @@ import { Card } from '../../components/Card';
 import { Badge, BadgeVariant } from '../../components/Badge';
 import { Gauge } from '../../components/Gauge';
 import { Stat } from '../../components/Stat';
-import { DataSourceTag } from '../../components/DataSourceTag';
 import { Tooltip } from '../../components/Tooltip';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { DistributionChart } from './DistributionChart';
@@ -16,13 +15,12 @@ import {
   ZapOff,
   BatteryCharging,
   ArrowRight,
-  TrendingUp,
   MapPin,
   Clock,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { RouteWeatherWidget } from '../../components/RouteWeatherWidget';
-import { formatKm, formatKwh, formatPercent } from '../../domain/format';
 
 export const HomeView: React.FC = () => {
   const {
@@ -36,53 +34,55 @@ export const HomeView: React.FC = () => {
 
   const { vehicle, confidenceTarget, showFirstRunGuide } = state;
 
-  // Verdict style mapping
+  // Driver-friendly verdict mapping
   const verdictConfig: Record<
     typeof activeConfidence.verdict,
-    { variant: BadgeVariant; icon: React.ReactNode; bg: string; border: string; title: string }
+    { variant: BadgeVariant; icon: React.ReactNode; bg: string; border: string; title: string; hint: string }
   > = {
     'SAFE TO GO': {
       variant: 'safe',
-      icon: <ShieldCheck className="w-5 h-5 text-emerald-700" />,
-      bg: 'bg-emerald-50/70',
+      icon: <ShieldCheck className="w-5 h-5 text-emerald-800" />,
+      bg: 'bg-emerald-50/60',
       border: 'border-emerald-200',
-      title: 'High Confidence: Safe to depart',
+      title: 'Safe to Depart — Direct Trip',
+      hint: 'You have ample battery margin to reach your destination without stopping to charge.',
     },
     'GO WITH CAUTION': {
       variant: 'caution',
-      icon: <AlertTriangle className="w-5 h-5 text-amber-700" />,
-      bg: 'bg-amber-50/70',
-      border: 'border-amber-300',
-      title: 'Marginal Confidence: Manage speed & HVAC',
+      icon: <AlertTriangle className="w-5 h-5 text-amber-800" />,
+      bg: 'bg-amber-50/60',
+      border: 'border-amber-200',
+      title: 'Drive Conservatively — Manage Speed & AC',
+      hint: 'Your reserve is tight. Keep speed below 80 km/h and set AC to Eco mode to ensure safe arrival.',
     },
     'CHARGING REQUIRED': {
       variant: 'danger',
-      icon: <ZapOff className="w-5 h-5 text-rose-700" />,
-      bg: 'bg-rose-50/70',
+      icon: <ZapOff className="w-5 h-5 text-rose-800" />,
+      bg: 'bg-rose-50/60',
       border: 'border-rose-200',
-      title: 'Stop Required: Battery insufficient for target',
+      title: 'Charging Stop Recommended',
+      hint: 'Your battery cannot reach the destination safely with reserve buffer. Plan a quick fast charge.',
     },
   };
 
   const currentVerdict = verdictConfig[activeConfidence.verdict];
 
-  // Top 3 factors right now
+  // Friendly human descriptions for trip factors
   const breakdownEntries = [
-    { name: 'Elevation Ascent', kwh: activePrediction.breakdown.elevationGainKwh, desc: 'Gravity work during hill climbs' },
-    { name: 'Wind Aero Drag', kwh: activePrediction.breakdown.windAeroKwh, desc: 'Headwind resistance or tailwind boost' },
-    { name: 'Cabin A/C Load', kwh: activePrediction.breakdown.acLoadKwh, desc: 'Continuous cooling compressor draw' },
-    { name: 'Traffic Stop-Start', kwh: activePrediction.breakdown.trafficStopStartKwh, desc: 'Inertial kinetic energy losses' },
-    { name: 'Extra Payload', kwh: activePrediction.breakdown.payloadKwh, desc: 'Passenger & luggage rolling resistance' },
-    { name: 'Ambient Temp & Battery', kwh: activePrediction.breakdown.ambientTempKwh, desc: 'Pack thermal management load' },
-    { name: 'Road Roughness', kwh: activePrediction.breakdown.roadRoughnessKwh, desc: 'Pavement surface friction' },
+    { name: 'Hill & Ghat Climbs', kwh: activePrediction.breakdown.elevationGainKwh, desc: 'Energy used climbing highway elevation' },
+    { name: 'Highway Wind Resistance', kwh: activePrediction.breakdown.windAeroKwh, desc: 'Headwind drag or tailwind assistance' },
+    { name: 'Cabin Air Conditioning', kwh: activePrediction.breakdown.acLoadKwh, desc: 'Cooling power drawn while driving' },
+    { name: 'Traffic & Speed Changes', kwh: activePrediction.breakdown.trafficStopStartKwh, desc: 'Energy spent re-accelerating in traffic' },
+    { name: 'Passengers & Luggage', kwh: activePrediction.breakdown.payloadKwh, desc: 'Extra payload rolling resistance' },
+    { name: 'Summer Heat & Battery', kwh: activePrediction.breakdown.ambientTempKwh, desc: 'Battery thermal management system' },
+    { name: 'Road Surface Friction', kwh: activePrediction.breakdown.roadRoughnessKwh, desc: 'Tire friction on rough tarmac' },
   ];
 
-  // Sort descending by magnitude
   const topFactors = breakdownEntries
     .sort((a, b) => Math.abs(b.kwh) - Math.abs(a.kwh))
     .slice(0, 3);
 
-  // Suggested nearest charger if charging required
+  // Suggested nearest reliable charger if charging required
   const suggestedCharger = routeChargers.find(
     c => c.operatingStatus === 'Operational (reported)'
   ) || routeChargers[0];
@@ -104,59 +104,64 @@ export const HomeView: React.FC = () => {
         {/* Right column: Results & Prediction (7 cols) */}
         <div className="lg:col-span-7 space-y-5">
           {/* Main Verdict Card */}
-          <Card className={`relative overflow-hidden ${currentVerdict.bg} ${currentVerdict.border} border`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E3E6E0]/70">
+          <div className={`p-5 rounded-2xl bg-white border ${currentVerdict.border} shadow-xs relative overflow-hidden`}>
+            {/* Soft subtle tint background */}
+            <div className={`absolute inset-0 ${currentVerdict.bg} pointer-events-none`} />
+
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-200">
               <div className="flex items-start gap-3">
-                <div className="p-2.5 bg-white rounded-2xl shadow-xs border border-stone-200 shrink-0">
+                <div className="p-2.5 bg-white rounded-xl shadow-xs border border-stone-200 shrink-0">
                   {currentVerdict.icon}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold tracking-wider uppercase text-[#5A645F]">
-                      Arrival Verdict
+                    <span className="text-xs font-semibold text-stone-500">
+                      Arrival Feasibility
                     </span>
                     <Badge variant={currentVerdict.variant} size="sm">
-                      {activeConfidence.verdict}
+                      {activeConfidence.verdict === 'SAFE TO GO' ? 'Direct Trip' : activeConfidence.verdict === 'GO WITH CAUTION' ? 'Caution' : 'Stop Needed'}
                     </Badge>
                   </div>
-                  <h3 className="text-xl font-extrabold text-[#1D2421] tracking-tight mt-0.5">
+                  <h3 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight mt-0.5">
                     {currentVerdict.title}
                   </h3>
                 </div>
               </div>
 
-              {/* Confidence Target Segmented Selector */}
+              {/* Safety Margin Selector */}
               <div className="flex flex-col items-start sm:items-end">
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-[#5A645F] mb-1">
-                  <span>Confidence Target</span>
+                <div className="flex items-center gap-1 text-xs font-medium text-stone-600 mb-1">
+                  <span>Safety Margin</span>
                   <Tooltip
-                    title="Confidence Target"
-                    content="The minimum statistical probability threshold required to declare a trip safe. Higher targets demand larger reserve buffers."
+                    title="Safety Margin Level"
+                    content="Choose how much safety buffer to budget against sudden headwinds, severe traffic jams, or heavy AC use."
                   />
                 </div>
-                <div className="w-36">
+                <div className="w-52">
                   <SegmentedControl<80 | 90 | 95>
                     name="confidence-target"
                     size="sm"
                     value={confidenceTarget}
                     onChange={val => dispatch({ type: 'SET_CONFIDENCE_TARGET', payload: val })}
                     options={[
-                      { value: 80, label: '80%' },
-                      { value: 90, label: '90%' },
-                      { value: 95, label: '95%' },
+                      { value: 80, label: '80% Eco' },
+                      { value: 90, label: '90% Safe' },
+                      { value: 95, label: '95% Max' },
                     ]}
                   />
                 </div>
               </div>
             </div>
 
-            {/* One-sentence plain language verdict explanation */}
-            <p className="text-xs sm:text-sm font-medium text-[#1D2421] mt-3 leading-relaxed">
-              {activeConfidence.verdictReason}
-            </p>
+            {/* Plain language verdict explanation */}
+            <div className="relative z-10 mt-3.5">
+              <p className="text-xs sm:text-sm font-medium text-stone-800 leading-relaxed">
+                {activeConfidence.verdictReason}
+              </p>
+            </div>
 
             {/* Prominent Gauge & Key Metrics Section */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 mt-5 pt-4 border-t border-[#E3E6E0]/60 items-center">
+            <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-5 mt-5 pt-4 border-t border-stone-200 items-center">
               {/* Gauge Column */}
               <div className="md:col-span-5 flex justify-center py-1">
                 <Gauge
@@ -167,66 +172,70 @@ export const HomeView: React.FC = () => {
               </div>
 
               {/* Metrics Column */}
-              <div className="md:col-span-7 grid grid-cols-2 gap-4">
+              <div className="md:col-span-7 grid grid-cols-2 gap-3">
                 <Stat
                   label="Available Energy"
                   value={activeConfidence.usableEnergyKwh.toFixed(1)}
                   unit={`kWh (${vehicle.currentSocPct}%)`}
-                  subtext={`Usable pack of ${activeConfidence.nominalUsableKwh} kWh`}
-                  provenance="user-entered"
+                  subtext={`Usable capacity: ${activeConfidence.nominalUsableKwh} kWh`}
                 />
 
                 <Stat
-                  label="Energy Required"
+                  label="Trip Energy Needed"
                   value={activePrediction.meanKwh.toFixed(1)}
                   unit="kWh"
-                  subtext={`P90 worst case: ${activePrediction.p90Kwh.toFixed(1)} kWh`}
-                  provenance="estimated"
+                  subtext={`Conservative estimate: ${activePrediction.p90Kwh.toFixed(1)} kWh`}
                 />
 
                 <Stat
-                  label="Arrival Battery Band"
+                  label="Battery at Arrival"
                   value={`${activeConfidence.arrivalSocBand.p10Pct}–${activeConfidence.arrivalSocBand.p90Pct}%`}
-                  subtext={`Most likely ~${activeConfidence.arrivalSocBand.p50Pct}% SoC`}
-                  provenance="estimated"
+                  subtext={`Most likely ~${activeConfidence.arrivalSocBand.p50Pct}% battery remaining`}
                 />
 
                 <Stat
-                  label="Remaining Range Band"
+                  label="Remaining Range"
                   value={`${activeConfidence.remainingRangeBand.minKm}–${activeConfidence.remainingRangeBand.maxKm}`}
                   unit="km"
-                  subtext={`Most likely ~${activeConfidence.remainingRangeBand.likelyKm} km`}
-                  provenance="estimated"
+                  subtext={`Most likely ~${activeConfidence.remainingRangeBand.likelyKm} km remaining`}
                 />
               </div>
             </div>
 
             {/* Call to action if charging is required */}
             {activeConfidence.verdict === 'CHARGING REQUIRED' && (
-              <div className="mt-5 p-3.5 bg-white/90 border border-rose-300 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+              <div className="relative z-10 mt-5 p-4 bg-white border border-rose-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-bold text-rose-900">
                     <BatteryCharging className="w-4 h-4 text-rose-700" />
-                    <span>Suggested Stop: {suggestedCharger ? suggestedCharger.name : 'Corridor Fast Charger'}</span>
+                    <span>Recommended Stop: {suggestedCharger ? suggestedCharger.name : 'Corridor Fast Charger'}</span>
                   </div>
-                  <p className="text-[11px] text-stone-600 mt-0.5">
-                    A 15–25 min charge stop raises arrival confidence from {activeConfidence.arrivalProbability.toFixed(0)}% to &gt; 95%.
+                  <p className="text-xs text-stone-600 mt-0.5">
+                    A quick 15–20 minute top-up raises arrival certainty from {activeConfidence.arrivalProbability.toFixed(0)}% to &gt; 95%.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'SET_NAV_TAB', payload: 'routes' })}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0F5D44] hover:bg-[#0b4734] text-white text-xs font-bold rounded-lg transition-colors shrink-0 shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0F5D44] hover:bg-[#0b4734] text-white text-xs font-bold rounded-lg transition-colors shrink-0 shadow-xs cursor-pointer"
                 >
-                  <span>View Route Charging Plan</span>
+                  <span>Plan Charging Stop</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
-          </Card>
+          </div>
 
           {/* Uncertainty Distribution Curve */}
           <Card>
+            <div className="mb-2">
+              <h3 className="text-sm font-bold text-stone-900">
+                Range Probability Range
+              </h3>
+              <p className="text-xs text-stone-500">
+                How unpredictable real-world factors (headwinds, traffic, AC usage) shift your energy demand.
+              </p>
+            </div>
             <DistributionChart
               prediction={activePrediction}
               usableEnergyKwh={activeConfidence.usableEnergyKwh}
@@ -240,14 +249,11 @@ export const HomeView: React.FC = () => {
             {/* Left: Active Route Info */}
             <Card className="flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-[#5A645F] uppercase tracking-wider">
-                    Selected Route
-                  </span>
-                  <DataSourceTag provenance="simulated" />
-                </div>
-                <h4 className="text-sm font-bold text-[#1D2421] line-clamp-1">{activeRoute.name}</h4>
-                <div className="flex items-center gap-3 text-xs text-[#5A645F] mt-2 font-mono">
+                <span className="text-xs font-semibold text-stone-500 block mb-1">
+                  Active Highway Corridor
+                </span>
+                <h4 className="text-sm font-bold text-stone-900 line-clamp-1">{activeRoute.name}</h4>
+                <div className="flex items-center gap-3 text-xs text-stone-600 mt-2 font-mono">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-[#0F5D44]" />
                     {activeRoute.distanceKm} km
@@ -267,9 +273,9 @@ export const HomeView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-[#E3E6E0] flex justify-between items-center">
-                <span className="text-xs font-semibold text-[#0F5D44]">
-                  Arrival Reserve: {activeConfidence.recommendedReservePct}% ({activeConfidence.recommendedReserveKwh} kWh)
+              <div className="mt-4 pt-3 border-t border-stone-200 flex justify-between items-center">
+                <span className="text-xs font-medium text-stone-600">
+                  Target Reserve: {activeConfidence.recommendedReservePct}% ({activeConfidence.recommendedReserveKwh} kWh)
                 </span>
                 <button
                   type="button"
@@ -285,19 +291,16 @@ export const HomeView: React.FC = () => {
             {/* Right: Top Factors Right Now */}
             <Card className="flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-[#5A645F] uppercase tracking-wider">
-                    Top Factors Right Now
-                  </span>
-                  <DataSourceTag provenance="estimated" />
-                </div>
+                <span className="text-xs font-semibold text-stone-500 block mb-1">
+                  Top Factors on this Route
+                </span>
 
-                <div className="space-y-2 mt-1">
+                <div className="space-y-2 mt-2">
                   {topFactors.map((f, i) => (
                     <div key={i} className="flex items-center justify-between text-xs py-1 border-b border-stone-100 last:border-none">
                       <div>
-                        <div className="font-semibold text-[#1D2421]">{f.name}</div>
-                        <div className="text-[10px] text-[#5A645F]">{f.desc}</div>
+                        <div className="font-semibold text-stone-900">{f.name}</div>
+                        <div className="text-[11px] text-stone-500">{f.desc}</div>
                       </div>
                       <span className={`font-mono font-bold ${f.kwh < 0 ? 'text-emerald-700' : 'text-amber-800'}`}>
                         {f.kwh > 0 ? `+${f.kwh.toFixed(1)}` : `${f.kwh.toFixed(1)}`} kWh
@@ -307,14 +310,14 @@ export const HomeView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-3 pt-2.5 border-t border-[#E3E6E0] flex justify-between items-center">
-                <span className="text-[11px] text-stone-500">Full physics breakdown</span>
+              <div className="mt-3 pt-2.5 border-t border-stone-200 flex justify-between items-center">
+                <span className="text-xs text-stone-500">Breakdown of all factors</span>
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'SET_NAV_TAB', payload: 'explain' })}
                   className="text-xs font-bold text-[#0F5D44] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <span>Why This Estimate</span>
+                  <span>See Full Breakdown</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>

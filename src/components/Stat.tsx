@@ -1,13 +1,11 @@
 import React, { ReactNode } from 'react';
-import { DataSourceTag } from './DataSourceTag';
-import { Provenance } from '../domain/types';
 
 interface StatProps {
   label: string;
   value: ReactNode;
   unit?: string;
   subtext?: string;
-  provenance?: Provenance | 'estimated';
+  provenance?: string;
   icon?: ReactNode;
   variant?: 'default' | 'positive' | 'warning' | 'negative';
 }
@@ -17,33 +15,29 @@ export const Stat: React.FC<StatProps> = ({
   value,
   unit,
   subtext,
-  provenance,
   icon,
   variant = 'default',
 }) => {
   const valueColor = {
-    default: 'text-[#1D2421]',
+    default: 'text-stone-900',
     positive: 'text-[#0F5D44]',
     warning: 'text-amber-800',
-    negative: 'text-[#B3402D]',
+    negative: 'text-rose-700',
   }[variant];
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between text-xs text-[#5A645F] font-medium mb-1 gap-1">
-        <span className="flex items-center gap-1.5 truncate max-w-[140px]">
-          {icon && <span className="text-[#5A645F]">{icon}</span>}
-          {label}
-        </span>
-        {provenance && <DataSourceTag provenance={provenance} className="scale-90 origin-right" />}
+    <div className="flex flex-col bg-white p-3 rounded-xl border border-stone-200 shadow-xs">
+      <div className="flex items-center text-xs text-stone-500 font-medium mb-1 gap-1">
+        {icon && <span className="text-stone-400">{icon}</span>}
+        <span className="truncate">{label}</span>
       </div>
-      <div className="flex items-baseline gap-1">
-        <span className={`text-2xl font-bold tracking-tight font-mono ${valueColor}`}>
+      <div className="flex items-baseline gap-1 mt-0.5">
+        <span className={`text-xl sm:text-2xl font-bold tracking-tight font-mono ${valueColor}`}>
           {value}
         </span>
-        {unit && <span className="text-xs text-[#5A645F] font-medium">{unit}</span>}
+        {unit && <span className="text-xs text-stone-500 font-medium">{unit}</span>}
       </div>
-      {subtext && <div className="text-[11px] text-[#5A645F] mt-1 leading-normal">{subtext}</div>}
+      {subtext && <div className="text-[11px] text-stone-500 mt-1 leading-normal">{subtext}</div>}
     </div>
   );
 };

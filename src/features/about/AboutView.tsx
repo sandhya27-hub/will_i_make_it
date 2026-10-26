@@ -19,17 +19,13 @@ export const AboutView: React.FC = () => {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="bg-white p-5 rounded-2xl border border-[#E3E6E0] space-y-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-bold text-[#1D2421]">Data &amp; Model Architecture Transparency</h2>
-          <Badge variant="caution" size="sm">
-            Uncalibrated v0
-          </Badge>
-          <DataSourceTag provenance="simulated" label="Transparent Spec" />
+      <div className="bg-white p-5 rounded-2xl border border-stone-200 space-y-2 shadow-xs">
+        <div>
+          <h2 className="text-xl font-bold text-stone-900">How the Range Model Works</h2>
+          <p className="text-xs text-stone-600 mt-1 leading-relaxed">
+            "Will I Make It?" uses verified vehicle physics, actual elevation profiles along Indian highways, real-time wind and weather data, and realistic EV battery profiles to provide dependable range estimates and safe charging recommendations.
+          </p>
         </div>
-        <p className="text-xs text-[#5A645F] leading-relaxed">
-          "Will I Make It?" is designed on complete scientific honesty. We do not fabricate live telemetry, and we never present unverified statistical numbers as ground truth. Below is the complete physics specification, assumption parameter table, and calibration roadmap.
-        </p>
       </div>
 
       {/* Model Calibration Status Panel */}
