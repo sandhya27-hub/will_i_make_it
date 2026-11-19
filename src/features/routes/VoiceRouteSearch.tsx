@@ -2,14 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../../state/storeContext';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { parseVoiceTripInput, VoiceTripMatch } from '../../domain/speechParser';
-import { Mic, MicOff, ArrowRightLeft, AlertCircle, CheckCircle2, Volume2, MapPin, Search } from 'lucide-react';
+import { Card } from '../../components/Card';
+import { Mic, MicOff, ArrowRightLeft } from 'lucide-react';
 
 interface VoiceRouteSearchProps {
   onSearchChange?: (term: string) => void;
 }
 
 export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChange }) => {
-  const { state, dispatch, allCityPairs, activeRoute } = useStore();
+  const { state, dispatch, allCityPairs } = useStore();
 
   const currentPair = allCityPairs.find(p => p.id === state.selectedCityPairId);
   const [originInput, setOriginInput] = useState<string>(currentPair?.origin || 'Bengaluru');
@@ -17,7 +18,6 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
   const [activeMicTarget, setActiveMicTarget] = useState<'all' | 'origin' | 'destination' | null>(null);
   const [lastMatch, setLastMatch] = useState<VoiceTripMatch | null>(null);
 
-  // Sync inputs when active pair changes externally
   useEffect(() => {
     if (currentPair) {
       setOriginInput(currentPair.origin);
@@ -61,7 +61,6 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
   };
 
   const {
-    isSupported,
     isListening,
     transcript,
     interimTranscript,
@@ -110,7 +109,7 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
         matchedPairId: selected.id,
         matchedPair: selected,
         confidence: 'high',
-        message: `Corridor selected: ${selected.origin} → ${selected.destination}`,
+        message: `Selected: ${selected.origin} to ${selected.destination}`,
       });
     }
   };
@@ -121,165 +120,138 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
     handleSpeechResult(phrase, true);
   };
 
+  const handleTypedSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const query = `${originInput.trim()} to ${destInput.trim()}`;
+    const match = parseVoiceTripInput(query, allCityPairs);
+    setLastMatch(match);
+    if (match.matchedPairId) {
+      dispatch({ type: 'SET_CITY_PAIR', payload: match.matchedPairId });
+      onSearchChange?.('');
+    } else {
+      onSearchChange?.(destInput.trim() || originInput.trim());
+    }
+  };
+
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 p-4 sm:p-5 shadow-xs space-y-4">
-      {/* Top Bar: Title & Voice Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
+    <Card className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-3">
         <div>
-          <h3 className="text-base font-bold text-stone-900">
-            Voice &amp; Destination Search
-          </h3>
-          <p className="text-xs text-stone-500 mt-0.5">
-            Tap the microphone and say your route (e.g. &ldquo;Bengaluru to Mysuru&rdquo;) or select below.
+          <h2 className="text-base font-bold text-gray-900">Find or Speak a Route</h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Type your start and destination cities, choose from the list, or click Speak Route.
           </p>
         </div>
 
-        {/* Global Speak Button */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => toggleListen('all')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              isListening && activeMicTarget === 'all'
-                ? 'bg-rose-600 text-white shadow-md'
-                : 'bg-[#0F5D44] text-white hover:bg-[#0c4b37] shadow-xs'
-            }`}
-            title="Speak your full trip"
-            aria-label="Speak trip with microphone"
-          >
-            {isListening && activeMicTarget === 'all' ? (
-              <>
-                <MicOff className="w-4 h-4" />
-                <span>Listening... Click to Stop</span>
-              </>
-            ) : (
-              <>
-                <Mic className="w-4 h-4 text-emerald-200" />
-                <span>Speak Route</span>
-              </>
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => toggleListen('all')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+            isListening && activeMicTarget === 'all'
+              ? 'bg-red-600 text-white'
+              : 'bg-green-700 hover:bg-green-800 text-white'
+          }`}
+          aria-label="Speak route with microphone"
+        >
+          {isListening && activeMicTarget === 'all' ? (
+            <>
+              <MicOff className="w-4 h-4" />
+              <span>Stop Listening</span>
+            </>
+          ) : (
+            <>
+              <Mic className="w-4 h-4" />
+              <span>Speak Route</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* Active Listening Indicator */}
       {isListening && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex items-center justify-between gap-3 animate-in fade-in duration-150">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-rose-600 text-white shrink-0">
-              <Mic className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-rose-900">
-                Listening... Speak your city or route now
-              </p>
-              <p className="text-xs text-rose-700 italic">
-                {interimTranscript || transcript || (activeMicTarget === 'all' ? 'Say e.g. "Bengaluru to Mysuru" or "Delhi to Jaipur"' : 'Say city name clearly')}
-              </p>
-            </div>
+        <div className="bg-red-50 border border-red-200 rounded-md p-3 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <span className="font-semibold text-red-900 block">Listening... say a route like "Bengaluru to Mysuru"</span>
+            <span className="text-red-700">
+              {interimTranscript || transcript || 'Waiting for speech...'}
+            </span>
           </div>
           <button
             type="button"
             onClick={stopListening}
-            className="px-3 py-1.5 text-xs font-bold text-rose-900 bg-rose-200 hover:bg-rose-300 rounded-lg transition-colors cursor-pointer"
+            className="px-2.5 py-1 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded cursor-pointer"
           >
             Done
           </button>
         </div>
       )}
 
-      {/* Speech error notice */}
       {error && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <span className="font-semibold">Microphone notice: </span>
-            {error}
-          </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-md p-2.5 text-xs text-amber-900">
+          {error}
         </div>
       )}
 
-      {/* Last Match Feedback */}
       {lastMatch && !isListening && (
-        <div className={`rounded-xl p-3 text-xs flex items-center justify-between border ${
-          lastMatch.confidence === 'high'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-            : lastMatch.confidence === 'medium'
-            ? 'bg-blue-50 border-blue-200 text-blue-900'
-            : 'bg-stone-50 border-stone-200 text-stone-700'
-        }`}>
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className={`w-4 h-4 shrink-0 ${
-              lastMatch.confidence === 'high' ? 'text-[#0F5D44]' : 'text-blue-600'
-            }`} />
-            <div>
-              <span className="font-bold">
-                {lastMatch.rawTranscript ? `"${lastMatch.rawTranscript}": ` : ''}
-              </span>
-              <span>{lastMatch.message}</span>
-            </div>
-          </div>
+        <div className="bg-gray-50 border border-gray-200 rounded-md px-3 py-2 text-xs text-gray-700 flex items-center justify-between gap-2">
+          <span>{lastMatch.message}</span>
           {lastMatch.matchedPair && (
-            <span className="text-xs font-mono font-bold text-stone-700 bg-white px-2 py-0.5 rounded border border-emerald-300">
+            <span className="font-medium text-gray-900 shrink-0">
               {lastMatch.matchedPair.typicalDistanceKm} km
             </span>
           )}
         </div>
       )}
 
-      {/* Origin & Destination Inputs with individual Mic buttons */}
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_1.5fr] items-center gap-3">
-        {/* Origin field */}
-        <div className="relative">
-          <label htmlFor="route-origin-input" className="block text-xs font-semibold text-stone-700 mb-1">
+      {/* Route Search Form Fields */}
+      <form
+        onSubmit={handleTypedSearch}
+        className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1.3fr] items-end gap-3"
+      >
+        <div>
+          <label htmlFor="route-origin-input" className="block text-xs font-medium text-gray-700 mb-1">
             Starting City
           </label>
           <div className="relative flex items-center">
-            <MapPin className="w-4 h-4 text-[#0F5D44] absolute left-3 pointer-events-none" />
             <input
               id="route-origin-input"
               type="text"
               value={originInput}
               onChange={e => setOriginInput(e.target.value)}
-              placeholder="e.g. Bengaluru, Delhi, Mumbai"
-              className="w-full text-xs font-semibold bg-stone-50 border border-stone-200 rounded-xl pl-9 pr-10 py-2.5 text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
+              placeholder="e.g. Bengaluru"
+              className="w-full text-sm bg-white border border-gray-300 rounded-md pl-3 pr-9 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-700/30 focus:border-green-700"
             />
             <button
               type="button"
               onClick={() => toggleListen('origin')}
-              className={`absolute right-2 p-1.5 rounded-lg transition-colors cursor-pointer ${
-                isListening && activeMicTarget === 'origin'
-                  ? 'bg-rose-600 text-white'
-                  : 'text-stone-400 hover:text-[#0F5D44] hover:bg-stone-100'
-              }`}
-              title="Speak starting city"
               aria-label="Speak starting city"
+              className={`absolute right-2 p-1 rounded cursor-pointer ${
+                isListening && activeMicTarget === 'origin'
+                  ? 'bg-red-600 text-white'
+                  : 'text-gray-400 hover:text-green-700'
+              }`}
             >
-              <Mic className="w-3.5 h-3.5" />
+              <Mic className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Swap button */}
-        <div className="flex justify-center md:pt-5">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={handleSwap}
-            title="Swap Origin and Destination"
-            aria-label="Swap origin and destination"
-            className="p-2.5 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-600 hover:text-stone-900 transition-colors cursor-pointer"
+            aria-label="Swap starting and destination cities"
+            title="Swap cities"
+            className="p-2 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-600 cursor-pointer"
           >
             <ArrowRightLeft className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Destination field with Voice Dictation */}
-        <div className="relative">
-          <label htmlFor="route-dest-input" className="block text-xs font-semibold text-stone-700 mb-1">
+        <div>
+          <label htmlFor="route-dest-input" className="block text-xs font-medium text-gray-700 mb-1">
             Destination City
           </label>
           <div className="relative flex items-center">
-            <MapPin className="w-4 h-4 text-rose-500 absolute left-3 pointer-events-none" />
             <input
               id="route-dest-input"
               type="text"
@@ -288,51 +260,55 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
                 setDestInput(e.target.value);
                 onSearchChange?.(e.target.value);
               }}
-              placeholder="e.g. Mysuru, Jaipur, Pune"
-              className="w-full text-xs font-semibold bg-stone-50 border border-stone-200 rounded-xl pl-9 pr-10 py-2.5 text-stone-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
+              placeholder="e.g. Mysuru"
+              className="w-full text-sm bg-white border border-gray-300 rounded-md pl-3 pr-9 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-700/30 focus:border-green-700"
             />
             <button
               type="button"
               onClick={() => toggleListen('destination')}
-              className={`absolute right-2 p-1.5 rounded-lg transition-colors cursor-pointer ${
-                isListening && activeMicTarget === 'destination'
-                  ? 'bg-rose-600 text-white'
-                  : 'text-stone-400 hover:text-rose-600 hover:bg-stone-100'
-              }`}
-              title="Speak destination city"
               aria-label="Speak destination city"
+              className={`absolute right-2 p-1 rounded cursor-pointer ${
+                isListening && activeMicTarget === 'destination'
+                  ? 'bg-red-600 text-white'
+                  : 'text-gray-400 hover:text-green-700'
+              }`}
             >
-              <Mic className="w-3.5 h-3.5" />
+              <Mic className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Corridor Dropdown Selector */}
         <div>
-          <label htmlFor="voice-corridor-select" className="block text-xs font-semibold text-stone-700 mb-1">
-            Highway Corridor
+          <button
+            type="submit"
+            className="w-full md:w-auto px-3.5 py-2 text-sm font-semibold bg-gray-900 hover:bg-gray-800 text-white rounded-md cursor-pointer"
+          >
+            Find
+          </button>
+        </div>
+
+        <div>
+          <label htmlFor="voice-corridor-select" className="block text-xs font-medium text-gray-700 mb-1">
+            Or Pick a Corridor
           </label>
           <select
             id="voice-corridor-select"
             value={state.selectedCityPairId}
             onChange={e => handleSelectCorridor(e.target.value)}
-            className="w-full text-xs font-semibold bg-white border border-stone-200 rounded-xl py-2.5 px-3 text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30 cursor-pointer"
+            className="w-full text-sm bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-700/30 focus:border-green-700"
           >
             {allCityPairs.map(cp => (
               <option key={cp.id} value={cp.id}>
-                📍 {cp.origin} &rarr; {cp.destination} ({cp.typicalDistanceKm} km)
+                {cp.origin} to {cp.destination} ({cp.typicalDistanceKm} km)
               </option>
             ))}
           </select>
         </div>
-      </div>
+      </form>
 
-      {/* Quick Voice Phrases */}
-      <div className="pt-2 border-t border-stone-200 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-stone-500 flex items-center gap-1">
-          <Volume2 className="w-3.5 h-3.5 text-stone-400" />
-          Quick Highway Routes:
-        </span>
+      {/* Quick Route Samples */}
+      <div className="pt-2 border-t border-gray-200 flex flex-wrap items-center gap-2">
+        <span className="text-xs text-gray-500">Popular routes:</span>
         {[
           'Bengaluru to Mysuru',
           'Delhi to Jaipur',
@@ -344,13 +320,12 @@ export const VoiceRouteSearch: React.FC<VoiceRouteSearchProps> = ({ onSearchChan
             key={phrase}
             type="button"
             onClick={() => handleQuickPrompt(phrase)}
-            className="text-xs font-medium bg-stone-100 hover:bg-emerald-50 hover:text-[#0F5D44] hover:border-emerald-200 border border-stone-200 text-stone-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-            title={`Select route "${phrase}"`}
+            className="text-xs bg-gray-100 hover:bg-gray-200 border border-gray-200 text-gray-700 px-2.5 py-1 rounded transition-colors cursor-pointer"
           >
             {phrase}
           </button>
         ))}
       </div>
-    </div>
+    </Card>
   );
 };

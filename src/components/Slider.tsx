@@ -27,8 +27,6 @@ export const Slider: React.FC<SliderProps> = ({
   disabled = false,
   className = '',
 }) => {
-  const percentage = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = parseFloat(e.target.value);
     if (!isNaN(raw)) {
@@ -39,8 +37,8 @@ export const Slider: React.FC<SliderProps> = ({
 
   return (
     <div className={`flex flex-col gap-1.5 ${disabled ? 'opacity-50 pointer-events-none' : ''} ${className}`}>
-      <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-xs font-semibold text-[#1D2421]">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-medium text-gray-800">
           {label}
         </label>
         <div className="flex items-center gap-1">
@@ -53,37 +51,32 @@ export const Slider: React.FC<SliderProps> = ({
             step={step}
             onChange={handleInputChange}
             disabled={disabled}
-            aria-label={`${label} numeric value`}
-            className="w-16 px-1.5 py-0.5 text-right font-mono text-xs font-bold bg-stone-50 border border-[#E3E6E0] rounded-md focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F5D44]"
+            aria-label={`${label} value`}
+            className="w-16 px-2 py-1 text-right text-sm font-semibold text-gray-900 bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-700/30 focus:border-green-700"
           />
-          {unit && <span className="text-xs text-[#5A645F] font-medium">{unit}</span>}
+          {unit && <span className="text-sm text-gray-600">{unit}</span>}
         </div>
       </div>
 
-      <div className="relative flex items-center h-5">
-        <input
-          type="range"
-          id={id}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={e => onChange(parseFloat(e.target.value))}
-          disabled={disabled}
-          aria-label={label}
-          aria-valuemin={min}
-          aria-valuemax={max}
-          aria-valuenow={value}
-          className="w-full h-1.5 bg-[#E3E6E0] rounded-lg appearance-none cursor-pointer accent-[#0F5D44] focus:outline-none focus:ring-2 focus:ring-[#0F5D44]/30"
-          style={{
-            background: `linear-gradient(to right, #0F5D44 0%, #0F5D44 ${percentage}%, #E3E6E0 ${percentage}%, #E3E6E0 100%)`,
-          }}
-        />
-      </div>
+      <input
+        type="range"
+        id={id}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={e => onChange(parseFloat(e.target.value))}
+        disabled={disabled}
+        aria-label={label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        className="w-full h-2 bg-gray-200 rounded-md cursor-pointer accent-green-700"
+      />
 
-      <div className="flex justify-between items-center text-[10px] text-[#5A645F]">
+      <div className="flex justify-between items-center text-xs text-gray-500">
         <span>{min}{unit}</span>
-        {helperText && <span className="text-stone-500 italic">{helperText}</span>}
+        {helperText && <span>{helperText}</span>}
         <span>{max}{unit}</span>
       </div>
     </div>

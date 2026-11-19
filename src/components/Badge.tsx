@@ -18,17 +18,17 @@ export const Badge: React.FC<BadgeProps> = ({
   className = '',
 }) => {
   const variantStyles: Record<BadgeVariant, string> = {
-    safe: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    caution: 'bg-amber-50 text-amber-900 border-amber-300',
-    danger: 'bg-rose-50 text-rose-900 border-rose-200',
-    neutral: 'bg-stone-100 text-stone-700 border-stone-200',
-    info: 'bg-emerald-950 text-emerald-50 border-emerald-800',
+    safe: 'bg-green-50 text-green-800 border-green-200',
+    caution: 'bg-amber-50 text-amber-800 border-amber-200',
+    danger: 'bg-red-50 text-red-800 border-red-200',
+    neutral: 'bg-gray-100 text-gray-700 border-gray-200',
+    info: 'bg-gray-800 text-white border-gray-800',
   };
 
   const sizeStyles = {
-    sm: 'text-xs px-2 py-0.5 rounded-md gap-1 font-medium',
-    md: 'text-xs px-2.5 py-1 rounded-lg gap-1.5 font-semibold tracking-wide',
-    lg: 'text-sm px-3.5 py-1.5 rounded-xl gap-2 font-bold tracking-wider',
+    sm: 'text-xs px-2 py-0.5 rounded gap-1 font-medium',
+    md: 'text-xs px-2.5 py-1 rounded-md gap-1.5 font-medium',
+    lg: 'text-sm px-3 py-1 rounded-md gap-1.5 font-semibold',
   };
 
   return (

@@ -40,29 +40,29 @@ export const Modal: React.FC<ModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
     >
       <div
-        className={`w-full ${maxWidthClasses} bg-white rounded-2xl border border-[#E3E6E0] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`w-full ${maxWidthClasses} bg-white rounded-lg border border-gray-200 shadow-lg overflow-hidden flex flex-col max-h-[90vh]`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E3E6E0] bg-stone-50/70">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 bg-gray-50">
           <div>
-            <h3 id="modal-title" className="text-base font-bold text-[#1D2421]">
+            <h3 id="modal-title" className="text-base font-bold text-gray-900">
               {title}
             </h3>
-            {subtitle && <p className="text-xs text-[#5A645F] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors"
+            className="p-1.5 rounded-md text-gray-500 hover:text-gray-900 hover:bg-gray-200 cursor-pointer"
           >
-            <X className="w-5 h-5 stroke-[2]" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-5 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

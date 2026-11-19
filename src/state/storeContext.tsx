@@ -23,7 +23,20 @@ import { evaluateConfidence } from '../domain/confidence';
 import { calculateReliabilityScore, estimateChargeSession } from '../domain/chargerReliability';
 import { fetchRouteWeather } from '../services/weatherService';
 
-export type NavTab = 'home' | 'routes' | 'chargers' | 'explain' | 'simulator' | 'about';
+export type NavTab = 'home' | 'routes' | 'chargers' | 'about';
+
+export interface SavedTrip {
+  id: string;
+  routeName: string;
+  cityPairId: string;
+  routeId: string;
+  vehiclePresetId: string;
+  vehicleName: string;
+  startingSocPct: number;
+  arrivalSocPct: number;
+  verdict: ConfidenceEvaluation['verdict'];
+  savedAt: string;
+}
 
 export interface VehicleState {
   type: VehicleType;
@@ -84,6 +97,8 @@ export interface SavedScenario {
 export interface AppState {
   navTab: NavTab;
   showFirstRunGuide: boolean;
+  hasCheckedTrip: boolean;
+  savedTrips: SavedTrip[];
   vehicle: VehicleState;
   selectedCityPairId: string;
   selectedRouteId: string;
@@ -101,6 +116,10 @@ export interface AppState {
 export type Action =
   | { type: 'SET_NAV_TAB'; payload: NavTab }
   | { type: 'DISMISS_FIRST_RUN_GUIDE' }
+  | { type: 'CHECK_TRIP' }
+  | { type: 'SAVE_CURRENT_TRIP'; payload: SavedTrip }
+  | { type: 'DELETE_SAVED_TRIP'; payload: string }
+  | { type: 'LOAD_SAVED_TRIP'; payload: SavedTrip }
   | { type: 'SET_VEHICLE_TYPE'; payload: VehicleType }
   | { type: 'LOAD_VEHICLE_PRESET'; payload: string }
   | { type: 'UPDATE_VEHICLE_FIELD'; payload: Partial<VehicleState> }
@@ -156,9 +175,43 @@ const initialConditions: TripConditionsState = {
   trafficLevel: 'moderate',
 };
 
+const SAVED_TRIPS_KEY = 'will_i_make_it_saved_trips_v1';
+
+function loadSavedTripsFromStorage(): SavedTrip[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_TRIPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedTrips(trips: SavedTrip[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SAVED_TRIPS_KEY, JSON.stringify(trips));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function hasAutostartParam(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('autostart') === '1';
+  } catch {
+    return false;
+  }
+}
+
 const initialState: AppState = {
   navTab: 'home',
-  showFirstRunGuide: true,
+  showFirstRunGuide: false,
+  hasCheckedTrip: hasAutostartParam(),
+  savedTrips: loadSavedTripsFromStorage(),
   vehicle: initialVehicleState,
   selectedCityPairId: 'blr-mys',
   selectedRouteId: 'route-blr-mys-expressway',
@@ -183,6 +236,47 @@ function appReducer(state: AppState, action: Action): AppState {
     }
     case 'DISMISS_FIRST_RUN_GUIDE':
       return { ...state, showFirstRunGuide: false };
+    case 'CHECK_TRIP':
+      return { ...state, hasCheckedTrip: true };
+    case 'SAVE_CURRENT_TRIP': {
+      const next = [action.payload, ...state.savedTrips.filter(t => t.id !== action.payload.id)].slice(0, 8);
+      persistSavedTrips(next);
+      return { ...state, savedTrips: next };
+    }
+    case 'DELETE_SAVED_TRIP': {
+      const next = state.savedTrips.filter(t => t.id !== action.payload);
+      persistSavedTrips(next);
+      return { ...state, savedTrips: next };
+    }
+    case 'LOAD_SAVED_TRIP': {
+      const t = action.payload;
+      const preset = VEHICLE_PRESETS.find(p => p.id === t.vehiclePresetId);
+      const nextVehicle = preset
+        ? {
+            ...state.vehicle,
+            type: preset.type,
+            presetId: preset.id,
+            name: preset.name,
+            batteryCapacityKwh: preset.batteryCapacityKwh,
+            usableFraction: preset.usableFraction,
+            baselineWhPerKm: preset.baselineWhPerKm,
+            curbWeightKg: preset.curbWeightKg,
+            cdA: preset.cdA,
+            crrBaseline: preset.crrBaseline,
+            maxChargeKw: preset.maxChargeKw,
+            defaultRegenEfficiency: preset.defaultRegenEfficiency,
+            currentSocPct: t.startingSocPct,
+          }
+        : { ...state.vehicle, currentSocPct: t.startingSocPct };
+      return {
+        ...state,
+        navTab: 'home',
+        hasCheckedTrip: true,
+        selectedCityPairId: t.cityPairId,
+        selectedRouteId: t.routeId,
+        vehicle: nextVehicle,
+      };
+    }
     case 'SET_VEHICLE_TYPE': {
       const presets = VEHICLE_PRESETS.filter(p => p.type === action.payload);
       const chosen = presets[0];
@@ -486,6 +580,8 @@ function appReducer(state: AppState, action: Action): AppState {
     case 'RESET_ALL':
       return {
         ...initialState,
+        savedTrips: state.savedTrips,
+        hasCheckedTrip: false,
         showFirstRunGuide: false,
       };
     default:
@@ -514,12 +610,12 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.replace('#', '') as NavTab;
-      if (['home', 'routes', 'chargers', 'explain', 'simulator', 'about'].includes(hash)) {
+      if (['home', 'routes', 'chargers', 'about'].includes(hash)) {
         dispatch({ type: 'SET_NAV_TAB', payload: hash });
       }
       const onHashChange = () => {
         const h = window.location.hash.replace('#', '') as NavTab;
-        if (['home', 'routes', 'chargers', 'explain', 'simulator', 'about'].includes(h)) {
+        if (['home', 'routes', 'chargers', 'about'].includes(h)) {
           dispatch({ type: 'SET_NAV_TAB', payload: h });
         }
       };
@@ -640,26 +736,31 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // Chargers along active corridor
   const routeChargers = useMemo(() => {
-    // Return sample chargers that correspond to the route or corridor
-    const routeNameLower = activeRoute.name.toLowerCase();
+    const pairMatchers: Record<string, (cityLower: string) => boolean> = {
+      'blr-mys': c => c.includes('mysuru'),
+      'blr-maa': c => c.includes('bengaluru') && c.includes('chennai'),
+      'pnq-bom': c => c.includes('pune') && c.includes('mumbai'),
+      'bom-nsk': c => c.includes('mumbai') && c.includes('nashik'),
+      'del-jai': c => c.includes('delhi') && c.includes('jaipur'),
+      'del-ixc': c => c.includes('delhi') && c.includes('chandigarh'),
+      'hyd-vga': c => c.includes('hyderabad') && c.includes('vijayawada'),
+      'maa-pny': c => c.includes('chennai') && c.includes('pondicherry'),
+      'blr-coorg': c => c.includes('coorg'),
+      'blr-commute': c => c.includes('urban'),
+    };
+
+    const matcher = pairMatchers[state.selectedCityPairId];
+    if (matcher) {
+      return SAMPLE_CHARGERS.filter(c => matcher(c.cityOrRoute.toLowerCase()));
+    }
+
     const originLower = activeRoute.origin.toLowerCase();
     const destLower = activeRoute.destination.toLowerCase();
-
     return SAMPLE_CHARGERS.filter(c => {
       const cityLower = c.cityOrRoute.toLowerCase();
-      if (cityLower.includes(originLower) || cityLower.includes(destLower)) return true;
-      if (originLower.includes('bengaluru') && destLower.includes('mysuru') && cityLower.includes('mysuru')) return true;
-      if (originLower.includes('bengaluru') && destLower.includes('chennai') && cityLower.includes('chennai')) return true;
-      if (originLower.includes('pune') && destLower.includes('mumbai') && cityLower.includes('mumbai')) return true;
-      if (originLower.includes('mumbai') && destLower.includes('nashik') && cityLower.includes('nashik')) return true;
-      if (originLower.includes('delhi') && destLower.includes('jaipur') && cityLower.includes('jaipur')) return true;
-      if (originLower.includes('delhi') && destLower.includes('chandigarh') && cityLower.includes('chandigarh')) return true;
-      if (originLower.includes('hyderabad') && destLower.includes('vijayawada') && cityLower.includes('vijayawada')) return true;
-      if (originLower.includes('chennai') && destLower.includes('pondicherry') && cityLower.includes('ecr')) return true;
-      if (originLower.includes('koramangala') && cityLower.includes('urban')) return true;
-      return false;
+      return cityLower.includes(originLower) && cityLower.includes(destLower);
     });
-  }, [activeRoute]);
+  }, [activeRoute, state.selectedCityPairId]);
 
   // Evaluate all alternative routes for the selected city pair
   const alternateRouteEvaluations = useMemo<RouteEvaluation[]>(() => {
@@ -708,18 +809,22 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       let whyNotRecommendedReason: string | undefined;
 
       if (!conf.meetsConfidenceTarget) {
-        // Find best charger on route
-        const candidateChargers = SAMPLE_CHARGERS.filter(c =>
+        // Find best charger on this corridor
+        const corridorPool = routeChargers.length > 0 ? routeChargers : SAMPLE_CHARGERS;
+        const candidateChargers = corridorPool.filter(c =>
           c.operatingStatus === 'Operational (reported)' &&
           c.connectors.some(con => con.type === (state.vehicle.type === 'car' ? 'CCS2' : 'Ather Grid') || con.type === 'Type 2 AC')
         );
 
         // Pick one roughly halfway
         const halfwayKm = route.distanceKm * 0.55;
-        const bestCandidate = candidateChargers[0];
+        const sortedByMidpoint = [...candidateChargers].sort(
+          (a, b) => Math.abs(a.kmAlongRoute - halfwayKm) - Math.abs(b.kmAlongRoute - halfwayKm)
+        );
+        const bestCandidate = sortedByMidpoint[0] || corridorPool[0];
 
         if (bestCandidate) {
-          const fallback = candidateChargers[1] || bestCandidate;
+          const fallback = sortedByMidpoint[1] || bestCandidate;
           const plan = estimateChargeSession(
             state.vehicle.batteryCapacityKwh,
             state.vehicle.usableFraction,
@@ -772,7 +877,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
 
     return evaluated;
-  }, [state.selectedCityPairId, state.vehicle, state.conditions, state.confidenceTarget]);
+  }, [state.selectedCityPairId, state.vehicle, state.conditions, state.confidenceTarget, routeChargers]);
 
   return (
     <StoreContext.Provider
